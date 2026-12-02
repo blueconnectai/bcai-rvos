@@ -28,6 +28,7 @@ entity rvft_supervisor is
     status_ecc_ue_latched_i : in    std_logic;
     status_scrub_active_i : in    std_logic;
     status_cpu_in_reset_i : in    std_logic;
+    status_boot_cause_i  : in    std_logic;
 
     -- REG dcls_err_cnt
     dcls_err_cnt_i       : in    std_logic_vector(31 downto 0);
@@ -45,21 +46,27 @@ entity rvft_supervisor is
     fault_inj_target_o   : out   std_logic_vector(2 downto 0);
     fault_inj_word_addr_o : out   std_logic_vector(11 downto 0);
     fault_inj_magic_key_o : out   std_logic_vector(15 downto 0);
-    fault_inj_wr_o       : out   std_logic
+    fault_inj_wr_o       : out   std_logic;
+
+    -- REG mission_chkpt_0
+    mission_chkpt_0_o    : out   std_logic_vector(31 downto 0);
+
+    -- REG mission_chkpt_1
+    mission_chkpt_1_o    : out   std_logic_vector(31 downto 0)
   );
 end rvft_supervisor;
 
 architecture syn of rvft_supervisor is
   signal wr_req                         : std_logic;
   signal wr_ack                         : std_logic;
-  signal wr_addr                        : std_logic_vector(4 downto 2);
+  signal wr_addr                        : std_logic_vector(5 downto 2);
   signal wr_data                        : std_logic_vector(31 downto 0);
   signal axi_awset                      : std_logic;
   signal axi_wset                       : std_logic;
   signal axi_wdone                      : std_logic;
   signal rd_req                         : std_logic;
   signal rd_ack                         : std_logic;
-  signal rd_addr                        : std_logic_vector(4 downto 2);
+  signal rd_addr                        : std_logic_vector(5 downto 2);
   signal rd_data                        : std_logic_vector(31 downto 0);
   signal axi_arset                      : std_logic;
   signal axi_rdone                      : std_logic;
@@ -76,10 +83,16 @@ architecture syn of rvft_supervisor is
   signal fault_inj_wreq                 : std_logic;
   signal fault_inj_wack                 : std_logic;
   signal fault_inj_wstrb                : std_logic;
+  signal mission_chkpt_0_reg            : std_logic_vector(31 downto 0);
+  signal mission_chkpt_0_wreq           : std_logic;
+  signal mission_chkpt_0_wack           : std_logic;
+  signal mission_chkpt_1_reg            : std_logic_vector(31 downto 0);
+  signal mission_chkpt_1_wreq           : std_logic;
+  signal mission_chkpt_1_wack           : std_logic;
   signal rd_ack_d0                      : std_logic;
   signal rd_dat_d0                      : std_logic_vector(31 downto 0);
   signal wr_req_d0                      : std_logic;
-  signal wr_adr_d0                      : std_logic_vector(4 downto 2);
+  signal wr_adr_d0                      : std_logic_vector(5 downto 2);
   signal wr_dat_d0                      : std_logic_vector(31 downto 0);
 begin
 
@@ -97,7 +110,7 @@ begin
       else
         wr_req <= '0';
         if axi4l_i.awvalid = '1' and axi_awset = '0' then
-          wr_addr <= axi4l_i.awaddr(4 downto 2);
+          wr_addr <= axi4l_i.awaddr(5 downto 2);
           axi_awset <= '1';
           wr_req <= axi_wset;
         end if;
@@ -132,7 +145,7 @@ begin
       else
         rd_req <= '0';
         if axi4l_i.arvalid = '1' and axi_arset = '0' then
-          rd_addr <= axi4l_i.araddr(4 downto 2);
+          rd_addr <= axi4l_i.araddr(5 downto 2);
           axi_arset <= '1';
           rd_req <= '1';
         end if;
@@ -156,7 +169,7 @@ begin
         rd_ack <= '0';
         rd_data <= "00000000000000000000000000000000";
         wr_req_d0 <= '0';
-        wr_adr_d0 <= "000";
+        wr_adr_d0 <= "0000";
         wr_dat_d0 <= "00000000000000000000000000000000";
       else
         rd_ack <= rd_ack_d0;
@@ -231,34 +244,75 @@ begin
   end process;
   fault_inj_wr_o <= fault_inj_wstrb;
 
+  -- Register mission_chkpt_0
+  mission_chkpt_0_o <= mission_chkpt_0_reg;
+  mission_chkpt_0_wack <= mission_chkpt_0_wreq;
+  process (aclk) begin
+    if rising_edge(aclk) then
+      if areset_n = '0' then
+        mission_chkpt_0_reg <= "00000000000000000000000000000000";
+      else
+        if mission_chkpt_0_wreq = '1' then
+          mission_chkpt_0_reg <= wr_dat_d0;
+        end if;
+      end if;
+    end if;
+  end process;
+
+  -- Register mission_chkpt_1
+  mission_chkpt_1_o <= mission_chkpt_1_reg;
+  mission_chkpt_1_wack <= mission_chkpt_1_wreq;
+  process (aclk) begin
+    if rising_edge(aclk) then
+      if areset_n = '0' then
+        mission_chkpt_1_reg <= "00000000000000000000000000000000";
+      else
+        if mission_chkpt_1_wreq = '1' then
+          mission_chkpt_1_reg <= wr_dat_d0;
+        end if;
+      end if;
+    end if;
+  end process;
+
   -- Process for write requests.
-  process (wr_adr_d0, wr_req_d0, ctrl_wack, fault_inj_wack) begin
+  process (wr_adr_d0, wr_req_d0, ctrl_wack, fault_inj_wack, mission_chkpt_0_wack,
+           mission_chkpt_1_wack) begin
     ctrl_wreq <= '0';
     fault_inj_wreq <= '0';
-    case wr_adr_d0(4 downto 2) is
-    when "000" =>
+    mission_chkpt_0_wreq <= '0';
+    mission_chkpt_1_wreq <= '0';
+    case wr_adr_d0(5 downto 2) is
+    when "0000" =>
       -- Reg ctrl
       ctrl_wreq <= wr_req_d0;
       wr_ack <= ctrl_wack;
-    when "001" =>
+    when "0001" =>
       -- Reg status
       wr_ack <= wr_req_d0;
-    when "010" =>
+    when "0010" =>
       -- Reg dcls_err_cnt
       wr_ack <= wr_req_d0;
-    when "011" =>
+    when "0011" =>
       -- Reg ecc_ce_cnt
       wr_ack <= wr_req_d0;
-    when "100" =>
+    when "0100" =>
       -- Reg ecc_ue_cnt
       wr_ack <= wr_req_d0;
-    when "101" =>
+    when "0101" =>
       -- Reg fault_pc
       wr_ack <= wr_req_d0;
-    when "110" =>
+    when "0110" =>
       -- Reg fault_inj
       fault_inj_wreq <= wr_req_d0;
       wr_ack <= fault_inj_wack;
+    when "0111" =>
+      -- Reg mission_chkpt_0
+      mission_chkpt_0_wreq <= wr_req_d0;
+      wr_ack <= mission_chkpt_0_wack;
+    when "1000" =>
+      -- Reg mission_chkpt_1
+      mission_chkpt_1_wreq <= wr_req_d0;
+      wr_ack <= mission_chkpt_1_wack;
     when others =>
       wr_ack <= wr_req_d0;
     end case;
@@ -268,12 +322,13 @@ begin
   process (rd_addr, rd_req, ctrl_dcls_en_reg, ctrl_scrub_en_reg,
            ctrl_auto_rollback_en_reg, ctrl_cpu_hold_reset_reg,
            status_dcls_mismatch_latched_i, status_ecc_ue_latched_i,
-           status_scrub_active_i, status_cpu_in_reset_i, dcls_err_cnt_i,
-           ecc_ce_cnt_i, ecc_ue_cnt_i, fault_pc_i) begin
+           status_scrub_active_i, status_cpu_in_reset_i, status_boot_cause_i,
+           dcls_err_cnt_i, ecc_ce_cnt_i, ecc_ue_cnt_i, fault_pc_i,
+           mission_chkpt_0_reg, mission_chkpt_1_reg) begin
     -- By default ack read requests
     rd_dat_d0 <= (others => 'X');
-    case rd_addr(4 downto 2) is
-    when "000" =>
+    case rd_addr(5 downto 2) is
+    when "0000" =>
       -- Reg ctrl
       rd_ack_d0 <= rd_req;
       rd_dat_d0(0) <= ctrl_dcls_en_reg;
@@ -283,33 +338,42 @@ begin
       rd_dat_d0(7 downto 4) <= (others => '0');
       rd_dat_d0(8) <= '0';
       rd_dat_d0(31 downto 9) <= (others => '0');
-    when "001" =>
+    when "0001" =>
       -- Reg status
       rd_ack_d0 <= rd_req;
       rd_dat_d0(0) <= status_dcls_mismatch_latched_i;
       rd_dat_d0(1) <= status_ecc_ue_latched_i;
       rd_dat_d0(2) <= status_scrub_active_i;
       rd_dat_d0(3) <= status_cpu_in_reset_i;
-      rd_dat_d0(31 downto 4) <= (others => '0');
-    when "010" =>
+      rd_dat_d0(4) <= status_boot_cause_i;
+      rd_dat_d0(31 downto 5) <= (others => '0');
+    when "0010" =>
       -- Reg dcls_err_cnt
       rd_ack_d0 <= rd_req;
       rd_dat_d0 <= dcls_err_cnt_i;
-    when "011" =>
+    when "0011" =>
       -- Reg ecc_ce_cnt
       rd_ack_d0 <= rd_req;
       rd_dat_d0 <= ecc_ce_cnt_i;
-    when "100" =>
+    when "0100" =>
       -- Reg ecc_ue_cnt
       rd_ack_d0 <= rd_req;
       rd_dat_d0 <= ecc_ue_cnt_i;
-    when "101" =>
+    when "0101" =>
       -- Reg fault_pc
       rd_ack_d0 <= rd_req;
       rd_dat_d0 <= fault_pc_i;
-    when "110" =>
+    when "0110" =>
       -- Reg fault_inj
       rd_ack_d0 <= rd_req;
+    when "0111" =>
+      -- Reg mission_chkpt_0
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= mission_chkpt_0_reg;
+    when "1000" =>
+      -- Reg mission_chkpt_1
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= mission_chkpt_1_reg;
     when others =>
       rd_ack_d0 <= rd_req;
     end case;

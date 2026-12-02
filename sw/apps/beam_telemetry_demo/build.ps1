@@ -111,11 +111,12 @@ if (-not (Test-Path $OutDir)) {
     New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
 }
 
-$ElfPath = Join-Path $OutDir "beam_telemetry_demo.elf"
-$BinPath = Join-Path $OutDir "beam_telemetry_demo.bin"
-$LdPath  = Join-Path $AppDir "link.ld"
-$Crt0    = Join-Path $AppDir "crt0.S"
-$MainC   = Join-Path $AppDir "main.c"
+$ElfPath   = Join-Path $OutDir "beam_telemetry_demo.elf"
+$BinPath   = Join-Path $OutDir "beam_telemetry_demo.bin"
+$LdPath    = Join-Path $AppDir "link.ld"
+$Crt0      = Join-Path $AppDir "crt0.S"
+$MainC     = Join-Path $AppDir "main.c"
+$SwInclude = Resolve-Path (Join-Path $AppDir "..\..\include")
 
 $CFlags = @(
     "-march=rv32i_zicsr",
@@ -123,6 +124,7 @@ $CFlags = @(
     "-O2",
     "-Wall",
     "-Wextra",
+    "-I$SwInclude",
     "-ffreestanding",
     "-nostdlib",
     "-nostartfiles",

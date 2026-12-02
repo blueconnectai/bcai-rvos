@@ -32,7 +32,15 @@ entity bcai_rvft_top is
     G_DMEM_ADDR_WIDTH     : positive               := 8;  -- ECC DMEM word address width (2**8 = 256 words)
     G_SCRUB_PERIOD        : natural                := 16; -- Background scrub cadence in cycles
     G_LOCKSTEP_DELAY      : natural range 0 to 4   := 2;
-    G_ROLLBACK_CYCLES     : positive range 2 to 64 := 8
+    G_ROLLBACK_CYCLES     : positive range 2 to 64 := 8;
+    -- Configurable RISC-V ISA extensions (forwarded cleanly to CPU wrapper)
+    G_RISCV_ISA_C         : boolean                := true;
+    G_RISCV_ISA_M         : boolean                := true;
+    G_RISCV_ISA_Zicntr    : boolean                := true;
+    G_RISCV_ISA_Zfinx     : boolean                := false;
+    G_RISCV_ISA_Zba       : boolean                := false;
+    G_RISCV_ISA_Zbb       : boolean                := false;
+    G_RISCV_ISA_Zbs       : boolean                := false
   );
   port (
     clk_i              : in  std_logic;
@@ -128,6 +136,10 @@ architecture rtl of bcai_rvft_top is
       RISCV_ISA_C        : boolean                        := true;
       RISCV_ISA_M        : boolean                        := true;
       RISCV_ISA_Zicntr   : boolean                        := true;
+      RISCV_ISA_Zfinx    : boolean                        := false;
+      RISCV_ISA_Zba      : boolean                        := false;
+      RISCV_ISA_Zbb      : boolean                        := false;
+      RISCV_ISA_Zbs      : boolean                        := false;
       XBUS_TIMEOUT       : natural                        := 2048;
       G_LOCKSTEP_DELAY   : natural range 0 to 4           := 2;
       G_ROLLBACK_CYCLES  : positive range 2 to 64         := 8
@@ -277,6 +289,9 @@ architecture rtl of bcai_rvft_top is
   signal sup_rd_ctrl_r         : std_logic := '0';
   signal eff_cpu_hold_reset    : std_logic;
   signal status_cpu_in_reset   : std_logic;
+  signal boot_cause_r          : std_logic := '0';
+  signal mission_chkpt_0_s     : std_logic_vector(31 downto 0);
+  signal mission_chkpt_1_s     : std_logic_vector(31 downto 0);
 
   signal dcls_mismatch_latched : std_logic := '0';
   signal ecc_ue_latched        : std_logic := '0';
@@ -547,6 +562,13 @@ begin
         IMEM_SIZE          => G_IMEM_SIZE,
         DMEM_EN            => false,
         DMEM_SIZE          => G_DMEM_SIZE,
+        RISCV_ISA_C        => G_RISCV_ISA_C,
+        RISCV_ISA_M        => G_RISCV_ISA_M,
+        RISCV_ISA_Zicntr   => G_RISCV_ISA_Zicntr,
+        RISCV_ISA_Zfinx    => G_RISCV_ISA_Zfinx,
+        RISCV_ISA_Zba      => G_RISCV_ISA_Zba,
+        RISCV_ISA_Zbb      => G_RISCV_ISA_Zbb,
+        RISCV_ISA_Zbs      => G_RISCV_ISA_Zbs,
         G_LOCKSTEP_DELAY   => G_LOCKSTEP_DELAY,
         G_ROLLBACK_CYCLES  => G_ROLLBACK_CYCLES
       )
@@ -590,6 +612,13 @@ begin
         IMEM_SIZE          => G_IMEM_SIZE,
         DMEM_EN            => false,
         DMEM_SIZE          => G_DMEM_SIZE,
+        RISCV_ISA_C        => G_RISCV_ISA_C,
+        RISCV_ISA_M        => G_RISCV_ISA_M,
+        RISCV_ISA_Zicntr   => G_RISCV_ISA_Zicntr,
+        RISCV_ISA_Zfinx    => G_RISCV_ISA_Zfinx,
+        RISCV_ISA_Zba      => G_RISCV_ISA_Zba,
+        RISCV_ISA_Zbb      => G_RISCV_ISA_Zbb,
+        RISCV_ISA_Zbs      => G_RISCV_ISA_Zbs,
         G_LOCKSTEP_DELAY   => G_LOCKSTEP_DELAY,
         G_ROLLBACK_CYCLES  => G_ROLLBACK_CYCLES
       )
@@ -644,6 +673,7 @@ begin
       status_ecc_ue_latched_i        => ecc_ue_latched,
       status_scrub_active_i          => scrub_active,
       status_cpu_in_reset_i          => status_cpu_in_reset,
+      status_boot_cause_i            => boot_cause_r,
       dcls_err_cnt_i                 => std_logic_vector(dcls_err_cnt_u),
       ecc_ce_cnt_i                   => std_logic_vector(ecc_ce_cnt_u),
       ecc_ue_cnt_i                   => std_logic_vector(ecc_ue_cnt_u),
@@ -651,8 +681,25 @@ begin
       fault_inj_target_o             => fault_inj_target,
       fault_inj_word_addr_o          => fault_inj_word_addr,
       fault_inj_magic_key_o          => fault_inj_magic_key,
-      fault_inj_wr_o                 => fault_inj_wr
+      fault_inj_wr_o                 => fault_inj_wr,
+      mission_chkpt_0_o              => mission_chkpt_0_s,
+      mission_chkpt_1_o              => mission_chkpt_1_s
     );
+
+  -- Latch most recent CPU reset cause: '0' on cold rst_n_i or RMAP cpu_hold_reset,
+  -- '1' on autonomous DCLS warm-reset recovery (preserved across clear_counters).
+  p_boot_cause : process(clk_i)
+  begin
+    if rising_edge(clk_i) then
+      if rst_n_i = '0' then
+        boot_cause_r <= '0';
+      elsif eff_cpu_hold_reset = '1' then
+        boot_cause_r <= '0';
+      elsif dcls_rollback = '1' then
+        boot_cause_r <= '1';
+      end if;
+    end if;
+  end process p_boot_cause;
 
   -- Key-protected 1-cycle hardware fault-injection dispatcher (requires magic_key == 0xDEAD)
   p_fault_inj_dispatch : process(clk_i)

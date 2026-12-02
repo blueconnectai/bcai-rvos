@@ -53,6 +53,10 @@
           - field:
               name: cpu_in_reset
               range: 3
+          - field:
+              name: boot_cause
+              range: 4
+              description: "0=Cold reset or RMAP cpu_hold_reset release; 1=DCLS warm-reset recovery"
     - reg:
         name: dcls_err_cnt
         width: 32
@@ -93,3 +97,15 @@
               name: magic_key
               range: 31-16
               description: 16-bit guard key (must equal 0xDEAD on write to fire injection pulse)
+    - reg:
+        name: mission_chkpt_0
+        width: 32
+        access: rw
+        preset: 0
+        description: Cold-reset-only hardware checkpoint word 0 (committed idempotent sequence ID, preserved across DCLS warm-reset rollback)
+    - reg:
+        name: mission_chkpt_1
+        width: 32
+        access: rw
+        preset: 0
+        description: Cold-reset-only hardware checkpoint word 1 (salted CRC-32 / state integrity word, preserved across DCLS warm-reset rollback)

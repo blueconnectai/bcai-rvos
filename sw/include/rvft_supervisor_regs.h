@@ -1,7 +1,7 @@
 #ifndef __CHEBY__RVFT_SUPERVISOR__H__
 #define __CHEBY__RVFT_SUPERVISOR__H__
 
-#define RVFT_SUPERVISOR_SIZE 28 /* 0x1c */
+#define RVFT_SUPERVISOR_SIZE 36 /* 0x24 */
 
 /* REG ctrl */
 #define RVFT_SUPERVISOR_CTRL 0x0UL
@@ -39,6 +39,9 @@
 #define RVFT_SUPERVISOR_STATUS_CPU_IN_RESET 0x8UL
 #define RVFT_SUPERVISOR_STATUS_CPU_IN_RESET_MASK 0x8UL
 #define RVFT_SUPERVISOR_STATUS_CPU_IN_RESET_SHIFT 3
+#define RVFT_SUPERVISOR_STATUS_BOOT_CAUSE 0x10UL
+#define RVFT_SUPERVISOR_STATUS_BOOT_CAUSE_MASK 0x10UL
+#define RVFT_SUPERVISOR_STATUS_BOOT_CAUSE_SHIFT 4
 
 /* REG dcls_err_cnt */
 #define RVFT_SUPERVISOR_DCLS_ERR_CNT 0x8UL
@@ -60,6 +63,14 @@
 #define RVFT_SUPERVISOR_FAULT_INJ_WORD_ADDR_SHIFT 4
 #define RVFT_SUPERVISOR_FAULT_INJ_MAGIC_KEY_MASK 0xffff0000UL
 #define RVFT_SUPERVISOR_FAULT_INJ_MAGIC_KEY_SHIFT 16
+
+/* REG mission_chkpt_0 */
+#define RVFT_SUPERVISOR_MISSION_CHKPT_0 0x1cUL
+#define RVFT_SUPERVISOR_MISSION_CHKPT_0_PRESET 0x0UL
+
+/* REG mission_chkpt_1 */
+#define RVFT_SUPERVISOR_MISSION_CHKPT_1 0x20UL
+#define RVFT_SUPERVISOR_MISSION_CHKPT_1_PRESET 0x0UL
 
 #ifndef __ASSEMBLER__
 struct rvft_supervisor {
@@ -83,6 +94,12 @@ struct rvft_supervisor {
 
   /* [0x18]: REG (wo) */
   uint32_t fault_inj;
+
+  /* [0x1c]: REG (rw) */
+  uint32_t mission_chkpt_0;
+
+  /* [0x20]: REG (rw) */
+  uint32_t mission_chkpt_1;
 };
 #endif /* !__ASSEMBLER__*/
 

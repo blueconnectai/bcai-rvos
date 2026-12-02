@@ -26,6 +26,10 @@ entity neorv32_single_wrapper is
     RISCV_ISA_C        : boolean                        := true;
     RISCV_ISA_M        : boolean                        := true;
     RISCV_ISA_Zicntr   : boolean                        := true;
+    RISCV_ISA_Zfinx    : boolean                        := false;
+    RISCV_ISA_Zba      : boolean                        := false;
+    RISCV_ISA_Zbb      : boolean                        := false;
+    RISCV_ISA_Zbs      : boolean                        := false;
     XBUS_TIMEOUT       : natural                        := 2048;
     G_LOCKSTEP_DELAY   : natural range 0 to 4           := 2; -- Unused in single-core open tier
     G_ROLLBACK_CYCLES  : positive range 2 to 64         := 8  -- Unused in single-core open tier
@@ -119,6 +123,10 @@ begin
   gpio_in_full <= (31 downto 8 => '0') & std_ulogic_vector(gpio_i);
 
   -- Single NEORV32 processor core (open-tier configuration)
+  -- Cache Policy: Tightly-coupled on-chip BRAMs (and SECDED BRAMs in FT tier) are
+  -- intentionally uncached (ICACHE_EN=false, DCACHE_EN=false) for deterministic
+  -- latency and zero unprotected cache-SRAM SEU surface; caches are reserved for
+  -- future off-chip EDAC DDR3/SDRAM (Tier-2 64/128-bit AXI4 upgrade).
   u_neorv32_core : entity neorv32.neorv32_top
     generic map (
       CLOCK_FREQUENCY  => CLOCK_FREQUENCY,
@@ -129,10 +137,16 @@ begin
       RISCV_ISA_C      => RISCV_ISA_C,
       RISCV_ISA_M      => RISCV_ISA_M,
       RISCV_ISA_Zicntr => RISCV_ISA_Zicntr,
+      RISCV_ISA_Zfinx  => RISCV_ISA_Zfinx,
+      RISCV_ISA_Zba    => RISCV_ISA_Zba,
+      RISCV_ISA_Zbb    => RISCV_ISA_Zbb,
+      RISCV_ISA_Zbs    => RISCV_ISA_Zbs,
       IMEM_EN          => IMEM_EN,
       IMEM_SIZE        => IMEM_SIZE,
       DMEM_EN          => DMEM_EN,
       DMEM_SIZE        => DMEM_SIZE,
+      ICACHE_EN        => false,
+      DCACHE_EN        => false,
       XBUS_EN          => true,
       XBUS_TIMEOUT     => XBUS_TIMEOUT,
       IO_GPIO_NUM      => 8,
