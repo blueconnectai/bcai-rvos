@@ -1,0 +1,31 @@
+﻿# Python & Virtualenv
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Simulation & Build Artifacts
+sim_build/
+build/
+work/
+.Xil/
+*.cf
+*.o
+*.ghw
+*.vcd
+*.fst
+results.xml
+*.result.xml
+clockInfo.txt
+dfx_runtime.txt
+tight_setup_hold_pins.txt
+
+# Firmware Binaries, Bitstreams, Telemetry Logs & Native DLLs
+*.bit
+*.elf
+*.bin
+*.csv
+*.dll
+
+# Proprietary SpaceWire / RMAP RTL (never tracked in open-tier Git repo)
+rtl/spw_rmap/proprietary/

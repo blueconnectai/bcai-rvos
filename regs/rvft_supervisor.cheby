@@ -1,0 +1,95 @@
+﻿memory-map:
+  bus: axi4-lite-32
+  name: rvft_supervisor
+  description: BlueConnect.ai DCLS Lockstep & SEU Scrubber Supervisor CSRs
+  x-hdl:
+    busgroup: true
+  children:
+    - reg:
+        name: ctrl
+        width: 32
+        access: rw
+        children:
+          - field:
+              name: dcls_en
+              range: 0
+              preset: 1
+              description: Enable Dual-Core Lockstep comparator
+          - field:
+              name: scrub_en
+              range: 1
+              preset: 1
+              description: Enable background Hsiao SECDED BRAM scrubber
+          - field:
+              name: auto_rollback_en
+              range: 2
+              preset: 1
+              description: Trigger hardware warm-reset/rollback on lockstep mismatch
+          - field:
+              name: cpu_hold_reset
+              range: 3
+              preset: 0
+              description: Hold DCLS NEORV32 cores cleanly in reset for RMAP firmware upload
+          - field:
+              name: clear_counters
+              range: 8
+              x-hdl:
+                type: autoclear
+              description: Clear SEU and lockstep error counters
+    - reg:
+        name: status
+        width: 32
+        access: ro
+        children:
+          - field:
+              name: dcls_mismatch_latched
+              range: 0
+          - field:
+              name: ecc_ue_latched
+              range: 1
+          - field:
+              name: scrub_active
+              range: 2
+          - field:
+              name: cpu_in_reset
+              range: 3
+    - reg:
+        name: dcls_err_cnt
+        width: 32
+        access: ro
+        description: Count of detected lockstep cycle mismatches
+    - reg:
+        name: ecc_ce_cnt
+        width: 32
+        access: ro
+        description: Count of single-bit errors corrected by Hsiao SECDED scrubber
+    - reg:
+        name: ecc_ue_cnt
+        width: 32
+        access: ro
+        description: Count of uncorrectable double-bit errors detected
+    - reg:
+        name: fault_pc
+        width: 32
+        access: ro
+        description: Captured Program Counter at the cycle of lockstep mismatch
+    - reg:
+        name: fault_inj
+        width: 32
+        access: wo
+        x-hdl:
+          write-strobe: true
+        description: Key-protected hardware fault-injection trigger (requires magic_key == 0xDEAD)
+        children:
+          - field:
+              name: target
+              range: 2-0
+              description: "0=idle, 1=IMEM 1b flip, 2=DMEM 1b flip, 3=DMEM 2b flip, 4=DCLS Core B 1-cycle glitch"
+          - field:
+              name: word_addr
+              range: 15-4
+              description: 12-bit word address inside IMEM or DMEM targeted for next scrubber pass
+          - field:
+              name: magic_key
+              range: 31-16
+              description: 16-bit guard key (must equal 0xDEAD on write to fire injection pulse)
