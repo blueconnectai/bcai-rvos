@@ -29,3 +29,6 @@ tight_setup_hold_pins.txt
 
 # Proprietary SpaceWire / RMAP RTL (never tracked in open-tier Git repo)
 rtl/spw_rmap/proprietary/
+
+docs/ECSS-*.pdf
+

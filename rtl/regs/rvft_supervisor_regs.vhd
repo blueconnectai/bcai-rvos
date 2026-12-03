@@ -52,21 +52,148 @@ entity rvft_supervisor is
     mission_chkpt_0_o    : out   std_logic_vector(31 downto 0);
 
     -- REG mission_chkpt_1
-    mission_chkpt_1_o    : out   std_logic_vector(31 downto 0)
+    mission_chkpt_1_o    : out   std_logic_vector(31 downto 0);
+
+    -- REG pps_timestamp
+    pps_timestamp_i      : in    std_logic_vector(31 downto 0);
+
+    -- REG pps_count
+    pps_count_i          : in    std_logic_vector(31 downto 0);
+
+    -- REG soc_caps
+    soc_caps_ft_en_i     : in    std_logic;
+    soc_caps_ext_periph_en_i : in    std_logic;
+    soc_caps_spfi_links_i : in    std_logic_vector(1 downto 0);
+    soc_caps_can_en_i    : in    std_logic;
+    soc_caps_dma_en_i    : in    std_logic;
+    soc_caps_eth_en_i    : in    std_logic;
+    soc_caps_crypto_en_i : in    std_logic;
+    soc_caps_crypto_sha256_i : in    std_logic;
+    soc_caps_crypto_aes_gcm_i : in    std_logic;
+    soc_caps_crypto_ascon_i : in    std_logic;
+    soc_caps_tier_class_i : in    std_logic_vector(3 downto 0);
+    soc_caps_tmr_en_i    : in    std_logic;
+    soc_caps_sem_en_i    : in    std_logic;
+    soc_caps_cptp_en_i   : in    std_logic;
+    soc_caps_vendor_id_i : in    std_logic_vector(7 downto 0);
+
+    -- REG imem_ce_cnt
+    imem_ce_cnt_i        : in    std_logic_vector(31 downto 0);
+
+    -- REG imem_ue_cnt
+    imem_ue_cnt_i        : in    std_logic_vector(31 downto 0);
+
+    -- REG dmem_ce_cnt
+    dmem_ce_cnt_i        : in    std_logic_vector(31 downto 0);
+
+    -- REG dmem_ue_cnt
+    dmem_ue_cnt_i        : in    std_logic_vector(31 downto 0);
+
+    -- REG bus_parity_err_cnt
+    bus_parity_err_cnt_i : in    std_logic_vector(31 downto 0);
+
+    -- REG bus_timeout_cnt
+    bus_timeout_cnt_i    : in    std_logic_vector(31 downto 0);
+
+    -- REG bus_fail_addr
+    bus_fail_addr_i      : in    std_logic_vector(31 downto 0);
+
+    -- REG bus_fail_info
+    bus_fail_info_i      : in    std_logic_vector(31 downto 0);
+
+    -- REG dma_err_cnt
+    dma_err_cnt_i        : in    std_logic_vector(31 downto 0);
+
+    -- REG crypto_fault_cnt
+    crypto_fault_cnt_i   : in    std_logic_vector(31 downto 0);
+
+    -- REG recovery_cnt
+    recovery_cnt_i       : in    std_logic_vector(31 downto 0);
+
+    -- REG wdt_ctrl
+    wdt_ctrl_en_o        : out   std_logic;
+    wdt_ctrl_warm_rst_en_o : out   std_logic;
+    wdt_ctrl_win_min_o   : out   std_logic_vector(11 downto 0);
+    wdt_ctrl_win_max_o   : out   std_logic_vector(11 downto 0);
+    wdt_ctrl_kick_o      : out   std_logic;
+
+    -- REG wdt_status
+    wdt_status_active_i  : in    std_logic;
+    wdt_status_early_kick_fault_i : in    std_logic;
+    wdt_status_late_timeout_fault_i : in    std_logic;
+    wdt_status_warm_rst_latched_i : in    std_logic;
+    wdt_status_cnt_snap_i : in    std_logic_vector(11 downto 0);
+
+    -- REG can_fifo_par_err_cnt
+    can_fifo_par_err_cnt_i : in    std_logic_vector(31 downto 0);
+
+    -- REG fdir_ctrl
+    fdir_ctrl_en_o       : out   std_logic;
+    fdir_ctrl_clr_safe_mode_o : out   std_logic;
+    fdir_ctrl_threshold_n_o : out   std_logic_vector(3 downto 0);
+    fdir_ctrl_window_div16_o : out   std_logic_vector(15 downto 0);
+
+    -- REG fdir_status
+    fdir_status_safe_mode_i : in    std_logic;
+    fdir_status_cause_dcls_i : in    std_logic;
+    fdir_status_cause_wdt_i : in    std_logic;
+    fdir_status_cause_ecc_ue_i : in    std_logic;
+    fdir_status_cause_bus_par_i : in    std_logic;
+    fdir_status_win_fault_cnt_i : in    std_logic_vector(7 downto 0);
+    fdir_status_escalation_cnt_i : in    std_logic_vector(15 downto 0);
+
+    -- REG clk_mon_status
+    clk_mon_status_clk_fail_alert_i : in    std_logic;
+    clk_mon_status_sys_clk_stall_i : in    std_logic;
+    clk_mon_status_wdt_clk_stall_i : in    std_logic;
+    clk_mon_status_freq_drift_fault_i : in    std_logic;
+    clk_mon_status_ratio_meas_i : in    std_logic_vector(11 downto 0);
+    clk_mon_status_ratio_exp_i : in    std_logic_vector(11 downto 0);
+
+    -- REG cuc_ctrl
+    cuc_ctrl_en_o        : out   std_logic;
+    cuc_ctrl_load_strobe_o : out   std_logic;
+    cuc_ctrl_sync_on_pps_o : out   std_logic;
+    cuc_ctrl_sync_on_spw_tc_o : out   std_logic;
+
+    -- REG cuc_sec
+    cuc_sec_i            : in    std_logic_vector(31 downto 0);
+    cuc_sec_rd_o         : out   std_logic;
+
+    -- REG cuc_subsec
+    cuc_subsec_i         : in    std_logic_vector(31 downto 0);
+
+    -- REG cuc_load_sec
+    cuc_load_sec_o       : out   std_logic_vector(31 downto 0);
+
+    -- REG cuc_load_subsec
+    cuc_load_subsec_o    : out   std_logic_vector(31 downto 0);
+
+    -- REG cuc_pps_snap_sec
+    cuc_pps_snap_sec_i   : in    std_logic_vector(31 downto 0);
+
+    -- REG cuc_pps_snap_subsec
+    cuc_pps_snap_subsec_i : in    std_logic_vector(31 downto 0);
+
+    -- REG sem_status
+    sem_status_sem_hook_en_i : in    std_logic;
+    sem_status_sem_uncorr_latched_i : in    std_logic;
+    sem_status_sem_raw_status_i : in    std_logic_vector(7 downto 0);
+    sem_status_sem_uncorr_cnt_i : in    std_logic_vector(15 downto 0)
   );
 end rvft_supervisor;
 
 architecture syn of rvft_supervisor is
   signal wr_req                         : std_logic;
   signal wr_ack                         : std_logic;
-  signal wr_addr                        : std_logic_vector(5 downto 2);
+  signal wr_addr                        : std_logic_vector(7 downto 2);
   signal wr_data                        : std_logic_vector(31 downto 0);
   signal axi_awset                      : std_logic;
   signal axi_wset                       : std_logic;
   signal axi_wdone                      : std_logic;
   signal rd_req                         : std_logic;
   signal rd_ack                         : std_logic;
-  signal rd_addr                        : std_logic_vector(5 downto 2);
+  signal rd_addr                        : std_logic_vector(7 downto 2);
   signal rd_data                        : std_logic_vector(31 downto 0);
   signal axi_arset                      : std_logic;
   signal axi_rdone                      : std_logic;
@@ -89,10 +216,35 @@ architecture syn of rvft_supervisor is
   signal mission_chkpt_1_reg            : std_logic_vector(31 downto 0);
   signal mission_chkpt_1_wreq           : std_logic;
   signal mission_chkpt_1_wack           : std_logic;
+  signal wdt_ctrl_en_reg                : std_logic;
+  signal wdt_ctrl_warm_rst_en_reg       : std_logic;
+  signal wdt_ctrl_win_min_reg           : std_logic_vector(11 downto 0);
+  signal wdt_ctrl_win_max_reg           : std_logic_vector(11 downto 0);
+  signal wdt_ctrl_kick_reg              : std_logic;
+  signal wdt_ctrl_wreq                  : std_logic;
+  signal wdt_ctrl_wack                  : std_logic;
+  signal fdir_ctrl_en_reg               : std_logic;
+  signal fdir_ctrl_clr_safe_mode_reg    : std_logic;
+  signal fdir_ctrl_threshold_n_reg      : std_logic_vector(3 downto 0);
+  signal fdir_ctrl_window_div16_reg     : std_logic_vector(15 downto 0);
+  signal fdir_ctrl_wreq                 : std_logic;
+  signal fdir_ctrl_wack                 : std_logic;
+  signal cuc_ctrl_en_reg                : std_logic;
+  signal cuc_ctrl_load_strobe_reg       : std_logic;
+  signal cuc_ctrl_sync_on_pps_reg       : std_logic;
+  signal cuc_ctrl_sync_on_spw_tc_reg    : std_logic;
+  signal cuc_ctrl_wreq                  : std_logic;
+  signal cuc_ctrl_wack                  : std_logic;
+  signal cuc_load_sec_reg               : std_logic_vector(31 downto 0);
+  signal cuc_load_sec_wreq              : std_logic;
+  signal cuc_load_sec_wack              : std_logic;
+  signal cuc_load_subsec_reg            : std_logic_vector(31 downto 0);
+  signal cuc_load_subsec_wreq           : std_logic;
+  signal cuc_load_subsec_wack           : std_logic;
   signal rd_ack_d0                      : std_logic;
   signal rd_dat_d0                      : std_logic_vector(31 downto 0);
   signal wr_req_d0                      : std_logic;
-  signal wr_adr_d0                      : std_logic_vector(5 downto 2);
+  signal wr_adr_d0                      : std_logic_vector(7 downto 2);
   signal wr_dat_d0                      : std_logic_vector(31 downto 0);
 begin
 
@@ -110,7 +262,7 @@ begin
       else
         wr_req <= '0';
         if axi4l_i.awvalid = '1' and axi_awset = '0' then
-          wr_addr <= axi4l_i.awaddr(5 downto 2);
+          wr_addr <= axi4l_i.awaddr(7 downto 2);
           axi_awset <= '1';
           wr_req <= axi_wset;
         end if;
@@ -145,7 +297,7 @@ begin
       else
         rd_req <= '0';
         if axi4l_i.arvalid = '1' and axi_arset = '0' then
-          rd_addr <= axi4l_i.araddr(5 downto 2);
+          rd_addr <= axi4l_i.araddr(7 downto 2);
           axi_arset <= '1';
           rd_req <= '1';
         end if;
@@ -169,7 +321,7 @@ begin
         rd_ack <= '0';
         rd_data <= "00000000000000000000000000000000";
         wr_req_d0 <= '0';
-        wr_adr_d0 <= "0000";
+        wr_adr_d0 <= "000000";
         wr_dat_d0 <= "00000000000000000000000000000000";
       else
         rd_ack <= rd_ack_d0;
@@ -274,45 +426,297 @@ begin
     end if;
   end process;
 
+  -- Register pps_timestamp
+
+  -- Register pps_count
+
+  -- Register soc_caps
+
+  -- Register imem_ce_cnt
+
+  -- Register imem_ue_cnt
+
+  -- Register dmem_ce_cnt
+
+  -- Register dmem_ue_cnt
+
+  -- Register bus_parity_err_cnt
+
+  -- Register bus_timeout_cnt
+
+  -- Register bus_fail_addr
+
+  -- Register bus_fail_info
+
+  -- Register dma_err_cnt
+
+  -- Register crypto_fault_cnt
+
+  -- Register recovery_cnt
+
+  -- Register wdt_ctrl
+  wdt_ctrl_en_o <= wdt_ctrl_en_reg;
+  wdt_ctrl_warm_rst_en_o <= wdt_ctrl_warm_rst_en_reg;
+  wdt_ctrl_win_min_o <= wdt_ctrl_win_min_reg;
+  wdt_ctrl_win_max_o <= wdt_ctrl_win_max_reg;
+  wdt_ctrl_kick_o <= wdt_ctrl_kick_reg;
+  wdt_ctrl_wack <= wdt_ctrl_wreq;
+  process (aclk) begin
+    if rising_edge(aclk) then
+      if areset_n = '0' then
+        wdt_ctrl_en_reg <= '0';
+        wdt_ctrl_warm_rst_en_reg <= '0';
+        wdt_ctrl_win_min_reg <= "000000000000";
+        wdt_ctrl_win_max_reg <= "111111111111";
+        wdt_ctrl_kick_reg <= '0';
+      else
+        if wdt_ctrl_wreq = '1' then
+          wdt_ctrl_en_reg <= wr_dat_d0(0);
+          wdt_ctrl_warm_rst_en_reg <= wr_dat_d0(1);
+          wdt_ctrl_win_min_reg <= wr_dat_d0(15 downto 4);
+          wdt_ctrl_win_max_reg <= wr_dat_d0(27 downto 16);
+          wdt_ctrl_kick_reg <= wr_dat_d0(31);
+        else
+          wdt_ctrl_kick_reg <= '0';
+        end if;
+      end if;
+    end if;
+  end process;
+
+  -- Register wdt_status
+
+  -- Register can_fifo_par_err_cnt
+
+  -- Register fdir_ctrl
+  fdir_ctrl_en_o <= fdir_ctrl_en_reg;
+  fdir_ctrl_clr_safe_mode_o <= fdir_ctrl_clr_safe_mode_reg;
+  fdir_ctrl_threshold_n_o <= fdir_ctrl_threshold_n_reg;
+  fdir_ctrl_window_div16_o <= fdir_ctrl_window_div16_reg;
+  fdir_ctrl_wack <= fdir_ctrl_wreq;
+  process (aclk) begin
+    if rising_edge(aclk) then
+      if areset_n = '0' then
+        fdir_ctrl_en_reg <= '1';
+        fdir_ctrl_clr_safe_mode_reg <= '0';
+        fdir_ctrl_threshold_n_reg <= "0100";
+        fdir_ctrl_window_div16_reg <= "0001000000000000";
+      else
+        if fdir_ctrl_wreq = '1' then
+          fdir_ctrl_en_reg <= wr_dat_d0(0);
+          fdir_ctrl_clr_safe_mode_reg <= wr_dat_d0(1);
+          fdir_ctrl_threshold_n_reg <= wr_dat_d0(7 downto 4);
+          fdir_ctrl_window_div16_reg <= wr_dat_d0(23 downto 8);
+        else
+          fdir_ctrl_clr_safe_mode_reg <= '0';
+        end if;
+      end if;
+    end if;
+  end process;
+
+  -- Register fdir_status
+
+  -- Register clk_mon_status
+
+  -- Register cuc_ctrl
+  cuc_ctrl_en_o <= cuc_ctrl_en_reg;
+  cuc_ctrl_load_strobe_o <= cuc_ctrl_load_strobe_reg;
+  cuc_ctrl_sync_on_pps_o <= cuc_ctrl_sync_on_pps_reg;
+  cuc_ctrl_sync_on_spw_tc_o <= cuc_ctrl_sync_on_spw_tc_reg;
+  cuc_ctrl_wack <= cuc_ctrl_wreq;
+  process (aclk) begin
+    if rising_edge(aclk) then
+      if areset_n = '0' then
+        cuc_ctrl_en_reg <= '1';
+        cuc_ctrl_load_strobe_reg <= '0';
+        cuc_ctrl_sync_on_pps_reg <= '1';
+        cuc_ctrl_sync_on_spw_tc_reg <= '1';
+      else
+        if cuc_ctrl_wreq = '1' then
+          cuc_ctrl_en_reg <= wr_dat_d0(0);
+          cuc_ctrl_load_strobe_reg <= wr_dat_d0(1);
+          cuc_ctrl_sync_on_pps_reg <= wr_dat_d0(2);
+          cuc_ctrl_sync_on_spw_tc_reg <= wr_dat_d0(3);
+        else
+          cuc_ctrl_load_strobe_reg <= '0';
+        end if;
+      end if;
+    end if;
+  end process;
+
+  -- Register cuc_sec
+
+  -- Register cuc_subsec
+
+  -- Register cuc_load_sec
+  cuc_load_sec_o <= cuc_load_sec_reg;
+  cuc_load_sec_wack <= cuc_load_sec_wreq;
+  process (aclk) begin
+    if rising_edge(aclk) then
+      if areset_n = '0' then
+        cuc_load_sec_reg <= "00000000000000000000000000000000";
+      else
+        if cuc_load_sec_wreq = '1' then
+          cuc_load_sec_reg <= wr_dat_d0;
+        end if;
+      end if;
+    end if;
+  end process;
+
+  -- Register cuc_load_subsec
+  cuc_load_subsec_o <= cuc_load_subsec_reg;
+  cuc_load_subsec_wack <= cuc_load_subsec_wreq;
+  process (aclk) begin
+    if rising_edge(aclk) then
+      if areset_n = '0' then
+        cuc_load_subsec_reg <= "00000000000000000000000000000000";
+      else
+        if cuc_load_subsec_wreq = '1' then
+          cuc_load_subsec_reg <= wr_dat_d0;
+        end if;
+      end if;
+    end if;
+  end process;
+
+  -- Register cuc_pps_snap_sec
+
+  -- Register cuc_pps_snap_subsec
+
+  -- Register sem_status
+
   -- Process for write requests.
   process (wr_adr_d0, wr_req_d0, ctrl_wack, fault_inj_wack, mission_chkpt_0_wack,
-           mission_chkpt_1_wack) begin
+           mission_chkpt_1_wack, wdt_ctrl_wack, fdir_ctrl_wack, cuc_ctrl_wack,
+           cuc_load_sec_wack, cuc_load_subsec_wack) begin
     ctrl_wreq <= '0';
     fault_inj_wreq <= '0';
     mission_chkpt_0_wreq <= '0';
     mission_chkpt_1_wreq <= '0';
-    case wr_adr_d0(5 downto 2) is
-    when "0000" =>
+    wdt_ctrl_wreq <= '0';
+    fdir_ctrl_wreq <= '0';
+    cuc_ctrl_wreq <= '0';
+    cuc_load_sec_wreq <= '0';
+    cuc_load_subsec_wreq <= '0';
+    case wr_adr_d0(7 downto 2) is
+    when "000000" =>
       -- Reg ctrl
       ctrl_wreq <= wr_req_d0;
       wr_ack <= ctrl_wack;
-    when "0001" =>
+    when "000001" =>
       -- Reg status
       wr_ack <= wr_req_d0;
-    when "0010" =>
+    when "000010" =>
       -- Reg dcls_err_cnt
       wr_ack <= wr_req_d0;
-    when "0011" =>
+    when "000011" =>
       -- Reg ecc_ce_cnt
       wr_ack <= wr_req_d0;
-    when "0100" =>
+    when "000100" =>
       -- Reg ecc_ue_cnt
       wr_ack <= wr_req_d0;
-    when "0101" =>
+    when "000101" =>
       -- Reg fault_pc
       wr_ack <= wr_req_d0;
-    when "0110" =>
+    when "000110" =>
       -- Reg fault_inj
       fault_inj_wreq <= wr_req_d0;
       wr_ack <= fault_inj_wack;
-    when "0111" =>
+    when "000111" =>
       -- Reg mission_chkpt_0
       mission_chkpt_0_wreq <= wr_req_d0;
       wr_ack <= mission_chkpt_0_wack;
-    when "1000" =>
+    when "001000" =>
       -- Reg mission_chkpt_1
       mission_chkpt_1_wreq <= wr_req_d0;
       wr_ack <= mission_chkpt_1_wack;
+    when "001001" =>
+      -- Reg pps_timestamp
+      wr_ack <= wr_req_d0;
+    when "001010" =>
+      -- Reg pps_count
+      wr_ack <= wr_req_d0;
+    when "001011" =>
+      -- Reg soc_caps
+      wr_ack <= wr_req_d0;
+    when "001100" =>
+      -- Reg imem_ce_cnt
+      wr_ack <= wr_req_d0;
+    when "001101" =>
+      -- Reg imem_ue_cnt
+      wr_ack <= wr_req_d0;
+    when "001110" =>
+      -- Reg dmem_ce_cnt
+      wr_ack <= wr_req_d0;
+    when "001111" =>
+      -- Reg dmem_ue_cnt
+      wr_ack <= wr_req_d0;
+    when "010000" =>
+      -- Reg bus_parity_err_cnt
+      wr_ack <= wr_req_d0;
+    when "010001" =>
+      -- Reg bus_timeout_cnt
+      wr_ack <= wr_req_d0;
+    when "010010" =>
+      -- Reg bus_fail_addr
+      wr_ack <= wr_req_d0;
+    when "010011" =>
+      -- Reg bus_fail_info
+      wr_ack <= wr_req_d0;
+    when "010100" =>
+      -- Reg dma_err_cnt
+      wr_ack <= wr_req_d0;
+    when "010101" =>
+      -- Reg crypto_fault_cnt
+      wr_ack <= wr_req_d0;
+    when "010110" =>
+      -- Reg recovery_cnt
+      wr_ack <= wr_req_d0;
+    when "010111" =>
+      -- Reg wdt_ctrl
+      wdt_ctrl_wreq <= wr_req_d0;
+      wr_ack <= wdt_ctrl_wack;
+    when "011000" =>
+      -- Reg wdt_status
+      wr_ack <= wr_req_d0;
+    when "011001" =>
+      -- Reg can_fifo_par_err_cnt
+      wr_ack <= wr_req_d0;
+    when "011010" =>
+      -- Reg fdir_ctrl
+      fdir_ctrl_wreq <= wr_req_d0;
+      wr_ack <= fdir_ctrl_wack;
+    when "011011" =>
+      -- Reg fdir_status
+      wr_ack <= wr_req_d0;
+    when "011100" =>
+      -- Reg clk_mon_status
+      wr_ack <= wr_req_d0;
+    when "011101" =>
+      -- Reg cuc_ctrl
+      cuc_ctrl_wreq <= wr_req_d0;
+      wr_ack <= cuc_ctrl_wack;
+    when "011110" =>
+      -- Reg cuc_sec
+      wr_ack <= wr_req_d0;
+    when "011111" =>
+      -- Reg cuc_subsec
+      wr_ack <= wr_req_d0;
+    when "100000" =>
+      -- Reg cuc_load_sec
+      cuc_load_sec_wreq <= wr_req_d0;
+      wr_ack <= cuc_load_sec_wack;
+    when "100001" =>
+      -- Reg cuc_load_subsec
+      cuc_load_subsec_wreq <= wr_req_d0;
+      wr_ack <= cuc_load_subsec_wack;
+    when "100010" =>
+      -- Reg cuc_pps_snap_sec
+      wr_ack <= wr_req_d0;
+    when "100011" =>
+      -- Reg cuc_pps_snap_subsec
+      wr_ack <= wr_req_d0;
+    when "100100" =>
+      -- Reg sem_status
+      wr_ack <= wr_req_d0;
     when others =>
       wr_ack <= wr_req_d0;
     end case;
@@ -324,11 +728,39 @@ begin
            status_dcls_mismatch_latched_i, status_ecc_ue_latched_i,
            status_scrub_active_i, status_cpu_in_reset_i, status_boot_cause_i,
            dcls_err_cnt_i, ecc_ce_cnt_i, ecc_ue_cnt_i, fault_pc_i,
-           mission_chkpt_0_reg, mission_chkpt_1_reg) begin
+           mission_chkpt_0_reg, mission_chkpt_1_reg, pps_timestamp_i,
+           pps_count_i, soc_caps_ft_en_i, soc_caps_ext_periph_en_i,
+           soc_caps_spfi_links_i, soc_caps_can_en_i, soc_caps_dma_en_i,
+           soc_caps_eth_en_i, soc_caps_crypto_en_i, soc_caps_crypto_sha256_i,
+           soc_caps_crypto_aes_gcm_i, soc_caps_crypto_ascon_i,
+           soc_caps_tier_class_i, soc_caps_tmr_en_i, soc_caps_sem_en_i,
+           soc_caps_cptp_en_i, soc_caps_vendor_id_i, imem_ce_cnt_i,
+           imem_ue_cnt_i, dmem_ce_cnt_i, dmem_ue_cnt_i, bus_parity_err_cnt_i,
+           bus_timeout_cnt_i, bus_fail_addr_i, bus_fail_info_i, dma_err_cnt_i,
+           crypto_fault_cnt_i, recovery_cnt_i, wdt_ctrl_en_reg,
+           wdt_ctrl_warm_rst_en_reg, wdt_ctrl_win_min_reg,
+           wdt_ctrl_win_max_reg, wdt_status_active_i,
+           wdt_status_early_kick_fault_i, wdt_status_late_timeout_fault_i,
+           wdt_status_warm_rst_latched_i, wdt_status_cnt_snap_i,
+           can_fifo_par_err_cnt_i, fdir_ctrl_en_reg, fdir_ctrl_threshold_n_reg,
+           fdir_ctrl_window_div16_reg, fdir_status_safe_mode_i,
+           fdir_status_cause_dcls_i, fdir_status_cause_wdt_i,
+           fdir_status_cause_ecc_ue_i, fdir_status_cause_bus_par_i,
+           fdir_status_win_fault_cnt_i, fdir_status_escalation_cnt_i,
+           clk_mon_status_clk_fail_alert_i, clk_mon_status_sys_clk_stall_i,
+           clk_mon_status_wdt_clk_stall_i, clk_mon_status_freq_drift_fault_i,
+           clk_mon_status_ratio_meas_i, clk_mon_status_ratio_exp_i,
+           cuc_ctrl_en_reg, cuc_ctrl_sync_on_pps_reg,
+           cuc_ctrl_sync_on_spw_tc_reg, cuc_sec_i, cuc_subsec_i,
+           cuc_load_sec_reg, cuc_load_subsec_reg, cuc_pps_snap_sec_i,
+           cuc_pps_snap_subsec_i, sem_status_sem_hook_en_i,
+           sem_status_sem_uncorr_latched_i, sem_status_sem_raw_status_i,
+           sem_status_sem_uncorr_cnt_i) begin
     -- By default ack read requests
     rd_dat_d0 <= (others => 'X');
-    case rd_addr(5 downto 2) is
-    when "0000" =>
+    cuc_sec_rd_o <= '0';
+    case rd_addr(7 downto 2) is
+    when "000000" =>
       -- Reg ctrl
       rd_ack_d0 <= rd_req;
       rd_dat_d0(0) <= ctrl_dcls_en_reg;
@@ -338,7 +770,7 @@ begin
       rd_dat_d0(7 downto 4) <= (others => '0');
       rd_dat_d0(8) <= '0';
       rd_dat_d0(31 downto 9) <= (others => '0');
-    when "0001" =>
+    when "000001" =>
       -- Reg status
       rd_ack_d0 <= rd_req;
       rd_dat_d0(0) <= status_dcls_mismatch_latched_i;
@@ -347,33 +779,199 @@ begin
       rd_dat_d0(3) <= status_cpu_in_reset_i;
       rd_dat_d0(4) <= status_boot_cause_i;
       rd_dat_d0(31 downto 5) <= (others => '0');
-    when "0010" =>
+    when "000010" =>
       -- Reg dcls_err_cnt
       rd_ack_d0 <= rd_req;
       rd_dat_d0 <= dcls_err_cnt_i;
-    when "0011" =>
+    when "000011" =>
       -- Reg ecc_ce_cnt
       rd_ack_d0 <= rd_req;
       rd_dat_d0 <= ecc_ce_cnt_i;
-    when "0100" =>
+    when "000100" =>
       -- Reg ecc_ue_cnt
       rd_ack_d0 <= rd_req;
       rd_dat_d0 <= ecc_ue_cnt_i;
-    when "0101" =>
+    when "000101" =>
       -- Reg fault_pc
       rd_ack_d0 <= rd_req;
       rd_dat_d0 <= fault_pc_i;
-    when "0110" =>
+    when "000110" =>
       -- Reg fault_inj
       rd_ack_d0 <= rd_req;
-    when "0111" =>
+    when "000111" =>
       -- Reg mission_chkpt_0
       rd_ack_d0 <= rd_req;
       rd_dat_d0 <= mission_chkpt_0_reg;
-    when "1000" =>
+    when "001000" =>
       -- Reg mission_chkpt_1
       rd_ack_d0 <= rd_req;
       rd_dat_d0 <= mission_chkpt_1_reg;
+    when "001001" =>
+      -- Reg pps_timestamp
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= pps_timestamp_i;
+    when "001010" =>
+      -- Reg pps_count
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= pps_count_i;
+    when "001011" =>
+      -- Reg soc_caps
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0(0) <= soc_caps_ft_en_i;
+      rd_dat_d0(1) <= soc_caps_ext_periph_en_i;
+      rd_dat_d0(3 downto 2) <= soc_caps_spfi_links_i;
+      rd_dat_d0(4) <= soc_caps_can_en_i;
+      rd_dat_d0(5) <= soc_caps_dma_en_i;
+      rd_dat_d0(6) <= soc_caps_eth_en_i;
+      rd_dat_d0(7) <= soc_caps_crypto_en_i;
+      rd_dat_d0(8) <= soc_caps_crypto_sha256_i;
+      rd_dat_d0(9) <= soc_caps_crypto_aes_gcm_i;
+      rd_dat_d0(10) <= soc_caps_crypto_ascon_i;
+      rd_dat_d0(11) <= '0';
+      rd_dat_d0(15 downto 12) <= soc_caps_tier_class_i;
+      rd_dat_d0(16) <= soc_caps_tmr_en_i;
+      rd_dat_d0(17) <= soc_caps_sem_en_i;
+      rd_dat_d0(18) <= soc_caps_cptp_en_i;
+      rd_dat_d0(23 downto 19) <= (others => '0');
+      rd_dat_d0(31 downto 24) <= soc_caps_vendor_id_i;
+    when "001100" =>
+      -- Reg imem_ce_cnt
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= imem_ce_cnt_i;
+    when "001101" =>
+      -- Reg imem_ue_cnt
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= imem_ue_cnt_i;
+    when "001110" =>
+      -- Reg dmem_ce_cnt
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= dmem_ce_cnt_i;
+    when "001111" =>
+      -- Reg dmem_ue_cnt
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= dmem_ue_cnt_i;
+    when "010000" =>
+      -- Reg bus_parity_err_cnt
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= bus_parity_err_cnt_i;
+    when "010001" =>
+      -- Reg bus_timeout_cnt
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= bus_timeout_cnt_i;
+    when "010010" =>
+      -- Reg bus_fail_addr
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= bus_fail_addr_i;
+    when "010011" =>
+      -- Reg bus_fail_info
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= bus_fail_info_i;
+    when "010100" =>
+      -- Reg dma_err_cnt
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= dma_err_cnt_i;
+    when "010101" =>
+      -- Reg crypto_fault_cnt
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= crypto_fault_cnt_i;
+    when "010110" =>
+      -- Reg recovery_cnt
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= recovery_cnt_i;
+    when "010111" =>
+      -- Reg wdt_ctrl
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0(0) <= wdt_ctrl_en_reg;
+      rd_dat_d0(1) <= wdt_ctrl_warm_rst_en_reg;
+      rd_dat_d0(3 downto 2) <= (others => '0');
+      rd_dat_d0(15 downto 4) <= wdt_ctrl_win_min_reg;
+      rd_dat_d0(27 downto 16) <= wdt_ctrl_win_max_reg;
+      rd_dat_d0(30 downto 28) <= (others => '0');
+      rd_dat_d0(31) <= '0';
+    when "011000" =>
+      -- Reg wdt_status
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0(0) <= wdt_status_active_i;
+      rd_dat_d0(1) <= wdt_status_early_kick_fault_i;
+      rd_dat_d0(2) <= wdt_status_late_timeout_fault_i;
+      rd_dat_d0(3) <= wdt_status_warm_rst_latched_i;
+      rd_dat_d0(15 downto 4) <= wdt_status_cnt_snap_i;
+      rd_dat_d0(31 downto 16) <= (others => '0');
+    when "011001" =>
+      -- Reg can_fifo_par_err_cnt
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= can_fifo_par_err_cnt_i;
+    when "011010" =>
+      -- Reg fdir_ctrl
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0(0) <= fdir_ctrl_en_reg;
+      rd_dat_d0(1) <= '0';
+      rd_dat_d0(3 downto 2) <= (others => '0');
+      rd_dat_d0(7 downto 4) <= fdir_ctrl_threshold_n_reg;
+      rd_dat_d0(23 downto 8) <= fdir_ctrl_window_div16_reg;
+      rd_dat_d0(31 downto 24) <= (others => '0');
+    when "011011" =>
+      -- Reg fdir_status
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0(0) <= fdir_status_safe_mode_i;
+      rd_dat_d0(3 downto 1) <= (others => '0');
+      rd_dat_d0(4) <= fdir_status_cause_dcls_i;
+      rd_dat_d0(5) <= fdir_status_cause_wdt_i;
+      rd_dat_d0(6) <= fdir_status_cause_ecc_ue_i;
+      rd_dat_d0(7) <= fdir_status_cause_bus_par_i;
+      rd_dat_d0(15 downto 8) <= fdir_status_win_fault_cnt_i;
+      rd_dat_d0(31 downto 16) <= fdir_status_escalation_cnt_i;
+    when "011100" =>
+      -- Reg clk_mon_status
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0(0) <= clk_mon_status_clk_fail_alert_i;
+      rd_dat_d0(1) <= clk_mon_status_sys_clk_stall_i;
+      rd_dat_d0(2) <= clk_mon_status_wdt_clk_stall_i;
+      rd_dat_d0(3) <= clk_mon_status_freq_drift_fault_i;
+      rd_dat_d0(15 downto 4) <= clk_mon_status_ratio_meas_i;
+      rd_dat_d0(27 downto 16) <= clk_mon_status_ratio_exp_i;
+      rd_dat_d0(31 downto 28) <= (others => '0');
+    when "011101" =>
+      -- Reg cuc_ctrl
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0(0) <= cuc_ctrl_en_reg;
+      rd_dat_d0(1) <= '0';
+      rd_dat_d0(2) <= cuc_ctrl_sync_on_pps_reg;
+      rd_dat_d0(3) <= cuc_ctrl_sync_on_spw_tc_reg;
+      rd_dat_d0(31 downto 4) <= (others => '0');
+    when "011110" =>
+      -- Reg cuc_sec
+      cuc_sec_rd_o <= rd_req;
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= cuc_sec_i;
+    when "011111" =>
+      -- Reg cuc_subsec
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= cuc_subsec_i;
+    when "100000" =>
+      -- Reg cuc_load_sec
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= cuc_load_sec_reg;
+    when "100001" =>
+      -- Reg cuc_load_subsec
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= cuc_load_subsec_reg;
+    when "100010" =>
+      -- Reg cuc_pps_snap_sec
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= cuc_pps_snap_sec_i;
+    when "100011" =>
+      -- Reg cuc_pps_snap_subsec
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0 <= cuc_pps_snap_subsec_i;
+    when "100100" =>
+      -- Reg sem_status
+      rd_ack_d0 <= rd_req;
+      rd_dat_d0(0) <= sem_status_sem_hook_en_i;
+      rd_dat_d0(1) <= sem_status_sem_uncorr_latched_i;
+      rd_dat_d0(7 downto 2) <= (others => '0');
+      rd_dat_d0(15 downto 8) <= sem_status_sem_raw_status_i;
+      rd_dat_d0(31 downto 16) <= sem_status_sem_uncorr_cnt_i;
     when others =>
       rd_ack_d0 <= rd_req;
     end case;

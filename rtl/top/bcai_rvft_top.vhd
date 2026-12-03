@@ -40,7 +40,29 @@ entity bcai_rvft_top is
     G_RISCV_ISA_Zfinx     : boolean                := false;
     G_RISCV_ISA_Zba       : boolean                := false;
     G_RISCV_ISA_Zbb       : boolean                := false;
-    G_RISCV_ISA_Zbs       : boolean                := false
+    G_RISCV_ISA_Zbs       : boolean                := false;
+    G_ENABLE_EXT_PERIPH     : boolean                := false; -- Optional UART1, SPI, TWI, PWM(4), GPTMR(2), WDT
+    G_RS422_TX_HOLD_CYCLES  : positive               := 96;    -- RS-422 half-duplex TX_EN hold cycles after last '0' bit
+    G_ENABLE_SPACEFIBRE     : boolean                := false; -- Optional ECSS-E-ST-50-11C Single-Lane 2-VC SpaceFibre Core
+    G_NUM_SPACEFIBRE_LINKS  : positive range 1 to 2  := 1;     -- Number of SpaceFibre links (1 or 2) when G_ENABLE_SPACEFIBRE=true
+    G_SPFI_CLEARLINE_CYCLES : positive               := 200;   -- SpaceFibre ClearLine duration (200 = 2 us @ 100 MHz)
+    G_SPFI_INIT_GOOD_WORDS  : positive               := 1023;  -- SpaceFibre Started good-word threshold (ECSS Fig. 5-29)
+    G_ENABLE_ETH_MAC        : boolean                := false; -- Optional Gigabit Ethernet MAC (GMII + AXI4-Stream)
+    G_ETH_ENABLE_MII_MODE   : boolean                := false; -- Optional 10/100 Mbps MII nibble mode on Ethernet MAC
+    G_ENABLE_CAN            : boolean                := false; -- Optional CAN 2.0B / CAN-FD Controller @ 0xF002_0000
+    G_ENABLE_SG_DMA         : boolean                := false; -- Optional Scatter-Gather DMA Engine @ 0xF003_0000
+    G_ENABLE_CRYPTO         : boolean                := false; -- Optional Configurable Crypto & Secure Boot @ 0xF004_0000
+    G_CRYPTO_SHA256         : boolean                := true;  -- Enable SHA-256 when G_ENABLE_CRYPTO=true
+    G_CRYPTO_AES_GCM        : boolean                := true;  -- Enable AES-128/256-GCM when G_ENABLE_CRYPTO=true
+    G_CRYPTO_ASCON          : boolean                := false; -- Enable Ascon-AEAD128/Hash256 when G_ENABLE_CRYPTO=true
+    G_BUS_TIMEOUT_CYCLES    : positive               := 256;   -- AXI4-Lite hardware bus-timeout trap cycles (G_ENABLE_FT=true)
+    G_DMA_TIMEOUT_CYCLES    : positive               := 128;   -- SG-DMA per-burst bus-timeout abort cycles (G_ENABLE_FT=true)
+    G_USE_EXT_WDT_CLK       : boolean                := false; -- true: rvft_window_wdt runs on independent clk_wdt_i
+    G_WDT_CLK_RATIO_EXP     : positive               := 1;     -- Expected clk_i / clk_wdt_i ratio for dual-clock drift monitor
+    G_ENABLE_TMR_CSRS       : boolean                := true;  -- Enable RTL rvft_tmr_reg voters (when G_ENABLE_FT=true; false for RTG4/Synplify-TMR)
+    G_ENABLE_SEM_HOOK       : boolean                := false; -- Enable AMD SEM CRAM scrubber telemetry hook (when G_ENABLE_FT=true)
+    G_ENABLE_SPW_CPTP       : boolean                := false; -- Enable SpaceWire CPTP (PID 0x02) PUS-C mailbox @ 0xF006_0000
+    G_TIER_CLASS            : natural range 1 to 2   := 1      -- SOC_CAPS tier class (1=Class B Compact, 2=Class A Full)
   );
   port (
     clk_i              : in  std_logic;
@@ -96,14 +118,135 @@ entity bcai_rvft_top is
     spw_so_o           : out std_logic_vector(3 downto 0);
     spw_link_up_o      : out std_logic_vector(3 downto 0);
 
+    -- Optional SpaceWire CPTP (PID 0x02) PUS-C Byte-Stream & IRQ (G_ENABLE_SPW_CPTP = true)
+    spw_cptp_rx_valid_i : in  std_logic := '0';
+    spw_cptp_rx_ready_o : out std_logic;
+    spw_cptp_rx_data_i  : in  std_logic_vector(7 downto 0) := (others => '0');
+    spw_cptp_rx_eop_i   : in  std_logic := '0';
+    spw_cptp_rx_eep_i   : in  std_logic := '0';
+    spw_cptp_tx_valid_o : out std_logic;
+    spw_cptp_tx_ready_i : in  std_logic := '1';
+    spw_cptp_tx_data_o  : out std_logic_vector(7 downto 0);
+    spw_cptp_tx_eop_o   : out std_logic;
+    spw_cptp_tx_eep_o   : out std_logic;
+    pus_rx_irq_o        : out std_logic;
+
     -- Peripherals & Status
     uart0_txd_o        : out std_logic;
     uart0_rxd_i        : in  std_logic := '1';
+    uart0_rts_o        : out std_logic;
+    uart0_cts_i        : in  std_logic := '1';
     gpio_o             : out std_logic_vector(7 downto 0);
     gpio_i             : in  std_logic_vector(7 downto 0) := (others => '0');
     irq_mei_i          : in  std_logic := '0';
+    pps_i              : in  std_logic := '0'; -- External 1-PPS timing reference pulse
+
+    -- Optional Avionics Peripherals (active when G_ENABLE_EXT_PERIPH = true)
+    uart1_txd_o        : out std_logic;
+    uart1_rxd_i        : in  std_logic := '1';
+    uart1_rts_o        : out std_logic;
+    uart1_cts_i        : in  std_logic := '1';
+    rs422_tx_en_o      : out std_logic;
+    spi_clk_o          : out std_logic;
+    spi_dat_o          : out std_logic;
+    spi_dat_i          : in  std_logic := '0';
+    spi_csn_o          : out std_logic_vector(3 downto 0);
+    twi_sda_o          : out std_logic;
+    twi_sda_i          : in  std_logic := '1';
+    twi_scl_o          : out std_logic;
+    twi_scl_i          : in  std_logic := '1';
+    pwm_o              : out std_logic_vector(3 downto 0);
+    wdt_rstn_o         : out std_logic;
+
+    -- Optional SpaceFibre Single-Lane 2-VC Ports (active when G_ENABLE_SPACEFIBRE = true)
+    spfi_s_axis_vc0_tdata  : in  std_logic_vector(31 downto 0) := (others => '0');
+    spfi_s_axis_vc0_tkeep  : in  std_logic_vector(3 downto 0)  := (others => '1');
+    spfi_s_axis_vc0_tvalid : in  std_logic                     := '0';
+    spfi_s_axis_vc0_tready : out std_logic;
+    spfi_s_axis_vc0_tlast  : in  std_logic                     := '0';
+    spfi_s_axis_vc0_tuser  : in  std_logic                     := '0';
+    spfi_s_axis_vc1_tdata  : in  std_logic_vector(31 downto 0) := (others => '0');
+    spfi_s_axis_vc1_tkeep  : in  std_logic_vector(3 downto 0)  := (others => '1');
+    spfi_s_axis_vc1_tvalid : in  std_logic                     := '0';
+    spfi_s_axis_vc1_tready : out std_logic;
+    spfi_s_axis_vc1_tlast  : in  std_logic                     := '0';
+    spfi_s_axis_vc1_tuser  : in  std_logic                     := '0';
+    spfi_m_axis_vc0_tdata  : out std_logic_vector(31 downto 0);
+    spfi_m_axis_vc0_tkeep  : out std_logic_vector(3 downto 0);
+    spfi_m_axis_vc0_tvalid : out std_logic;
+    spfi_m_axis_vc0_tready : in  std_logic                     := '1';
+    spfi_m_axis_vc0_tlast  : out std_logic;
+    spfi_m_axis_vc0_tuser  : out std_logic;
+    spfi_m_axis_vc1_tdata  : out std_logic_vector(31 downto 0);
+    spfi_m_axis_vc1_tkeep  : out std_logic_vector(3 downto 0);
+    spfi_m_axis_vc1_tvalid : out std_logic;
+    spfi_m_axis_vc1_tready : in  std_logic                     := '1';
+    spfi_m_axis_vc1_tlast  : out std_logic;
+    spfi_m_axis_vc1_tuser  : out std_logic;
+    spfi_serdes_tx_10b_o   : out std_logic_vector(9 downto 0);
+    spfi_serdes_tx_valid_o : out std_logic;
+    spfi_serdes_rx_10b_i   : in  std_logic_vector(9 downto 0)  := (others => '0');
+    spfi_serdes_rx_valid_i : in  std_logic                     := '0';
+    spfi_lane_active_o     : out std_logic;
+    spfi_lane_state_o      : out std_logic_vector(3 downto 0);
+    spfi1_serdes_tx_10b_o   : out std_logic_vector(9 downto 0);
+    spfi1_serdes_tx_valid_o : out std_logic;
+    spfi1_serdes_rx_10b_i   : in  std_logic_vector(9 downto 0)  := (others => '0');
+    spfi1_serdes_rx_valid_i : in  std_logic                     := '0';
+    spfi1_lane_active_o     : out std_logic;
+    spfi1_lane_state_o      : out std_logic_vector(3 downto 0);
+
+    -- Optional Gigabit Ethernet MAC Ports (active when G_ENABLE_ETH_MAC = true)
+    eth_mii_mode_i         : in  std_logic                    := '0';
+    eth_s_axis_tx_tdata    : in  std_logic_vector(7 downto 0) := (others => '0');
+    eth_s_axis_tx_tvalid   : in  std_logic                    := '0';
+    eth_s_axis_tx_tready   : out std_logic;
+    eth_s_axis_tx_tlast    : in  std_logic                    := '0';
+    eth_s_axis_tx_tuser    : in  std_logic                    := '0';
+    eth_m_axis_rx_tdata    : out std_logic_vector(7 downto 0);
+    eth_m_axis_rx_tvalid   : out std_logic;
+    eth_m_axis_rx_tready   : in  std_logic                    := '1';
+    eth_m_axis_rx_tlast    : out std_logic;
+    eth_m_axis_rx_tuser    : out std_logic;
+    eth_gmii_txd_o         : out std_logic_vector(7 downto 0);
+    eth_gmii_tx_en_o       : out std_logic;
+    eth_gmii_tx_er_o       : out std_logic;
+    eth_gmii_rxc_i         : in  std_logic                    := '0';
+    eth_gmii_rxd_i         : in  std_logic_vector(7 downto 0) := (others => '0');
+    eth_gmii_rx_dv_i       : in  std_logic                    := '0';
+    eth_gmii_rx_er_i       : in  std_logic                    := '0';
+    eth_mdc_o              : out std_logic;
+    eth_mdio_i             : in  std_logic                    := '1';
+    eth_mdio_o             : out std_logic;
+    eth_mdio_t_o           : out std_logic;
+
+    -- Optional CAN 2.0B / CAN-FD Transceiver Ports (active when G_ENABLE_CAN = true)
+    can_tx_o               : out std_logic;
+    can_rx_i               : in  std_logic                    := '1';
+
+    -- Optional Scatter-Gather DMA AXI4-Stream Packet Offload Channels (G_ENABLE_SG_DMA = true)
+    m_axis_dma_tx_tdata    : out std_logic_vector(31 downto 0);
+    m_axis_dma_tx_tkeep    : out std_logic_vector(3 downto 0);
+    m_axis_dma_tx_tvalid   : out std_logic;
+    m_axis_dma_tx_tready   : in  std_logic                    := '0';
+    m_axis_dma_tx_tlast    : out std_logic;
+    m_axis_dma_tx_tuser    : out std_logic;
+    s_axis_dma_rx_tdata    : in  std_logic_vector(31 downto 0) := (others => '0');
+    s_axis_dma_rx_tkeep    : in  std_logic_vector(3 downto 0)  := (others => '1');
+    s_axis_dma_rx_tvalid   : in  std_logic                    := '0';
+    s_axis_dma_rx_tready   : out std_logic;
+    s_axis_dma_rx_tlast    : in  std_logic                    := '0';
+    s_axis_dma_rx_tuser    : in  std_logic                    := '0';
+    dma_irq_o              : out std_logic;
 
     -- Fault-Tolerance Status / Safety Alerts
+    clk_wdt_i          : in  std_logic := '0'; -- Independent windowed-WDT clock (used when G_USE_EXT_WDT_CLK=true)
+    spw_tc_tick_i      : in  std_logic := '0'; -- Optional SpaceWire Time-Code tick for CUC time discipline
+    sem_status_i       : in  std_logic_vector(7 downto 0) := (others => '0'); -- AMD SEM CRAM scrubber status
+    sem_uncorr_i       : in  std_logic := '0'; -- AMD SEM uncorrectable CRAM alert
+    wdt_alert_o        : out std_logic;
+    clk_fail_alert_o   : out std_logic;
+    safe_mode_o        : out std_logic;
     dcls_locked_o      : out std_logic;
     dcls_rollback_o    : out std_logic;
     dcls_mismatch_o    : out std_logic;
@@ -112,6 +255,10 @@ entity bcai_rvft_top is
 
     -- Verification / BIST Fault-Injection Ports (tie '0' in flight builds)
     dcls_fault_inj_i   : in  std_logic := '0';
+    bus_parity_inj_i   : in  std_logic := '0';
+    tmr_seu_inj_i      : in  std_logic := '0';
+    crypto_fault_inj_i : in  std_logic := '0';
+    can_fifo_par_inj_i : in  std_logic := '0';
     bram_seu_inj_en_i  : in  std_logic := '0';
     bram_seu_inj_adr_i : in  std_logic_vector(G_ECC_ADDR_WIDTH - 1 downto 0) := (others => '0');
     bram_seu_inj_msk_i : in  std_logic_vector(38 downto 0) := (others => '0')
@@ -138,11 +285,13 @@ architecture rtl of bcai_rvft_top is
       RISCV_ISA_Zicntr   : boolean                        := true;
       RISCV_ISA_Zfinx    : boolean                        := false;
       RISCV_ISA_Zba      : boolean                        := false;
-      RISCV_ISA_Zbb      : boolean                        := false;
-      RISCV_ISA_Zbs      : boolean                        := false;
-      XBUS_TIMEOUT       : natural                        := 2048;
-      G_LOCKSTEP_DELAY   : natural range 0 to 4           := 2;
-      G_ROLLBACK_CYCLES  : positive range 2 to 64         := 8
+      RISCV_ISA_Zbb       : boolean                        := false;
+      RISCV_ISA_Zbs       : boolean                        := false;
+      G_ENABLE_EXT_PERIPH    : boolean                        := false;
+      G_RS422_TX_HOLD_CYCLES : positive                       := 96;
+      XBUS_TIMEOUT           : natural                        := 2048;
+      G_LOCKSTEP_DELAY    : natural range 0 to 4           := 2;
+      G_ROLLBACK_CYCLES   : positive range 2 to 64         := 8
     );
     port (
       clk_i                 : in  std_logic;
@@ -169,8 +318,27 @@ architecture rtl of bcai_rvft_top is
       xbus_err_i            : in  std_logic := '0';
       uart0_txd_o           : out std_logic;
       uart0_rxd_i           : in  std_logic := '1';
+      uart0_rts_o           : out std_logic;
+      uart0_cts_i           : in  std_logic := '1';
       gpio_o                : out std_logic_vector(7 downto 0);
       gpio_i                : in  std_logic_vector(7 downto 0) := (others => '0');
+      uart1_txd_o           : out std_logic;
+      uart1_rxd_i           : in  std_logic := '1';
+      uart1_rts_o           : out std_logic;
+      uart1_cts_i           : in  std_logic := '1';
+      rs422_tx_en_o         : out std_logic;
+      spi_clk_o             : out std_logic;
+      spi_dat_o             : out std_logic;
+      spi_dat_i             : in  std_logic := '0';
+      spi_csn_o             : out std_logic_vector(3 downto 0);
+      twi_sda_o             : out std_logic;
+      twi_sda_i             : in  std_logic := '1';
+      twi_scl_o             : out std_logic;
+      twi_scl_i             : in  std_logic := '1';
+      pwm_o                 : out std_logic_vector(3 downto 0);
+      wdt_rstn_o            : out std_logic;
+      can_rx_i              : in  std_logic := '1';
+      can_rx_sync_o         : out std_logic;
       irq_mei_i             : in  std_logic := '0'
     );
   end component neorv32_dcls_wrapper;
@@ -228,6 +396,666 @@ architecture rtl of bcai_rvft_top is
       spw_link_up_o   : out std_logic_vector(G_NUM_SPW_PORTS - 1 downto 0)
     );
   end component spw_rmap_proprietary_top;
+
+  -- Optional ECSS-E-ST-50-11C Single-Lane 2-VC SpaceFibre Core (rtl/spacefibre/)
+  component spfi_core_top is
+    generic (
+      G_CLEARLINE_CYCLES    : positive               := 200;
+      G_INIT_GOOD_WORDS     : positive               := 1023;
+      G_INIT_TIMEOUT_WORDS  : positive               := 4096;
+      G_ENABLE_SCRAMBLING   : boolean                := true;
+      G_MAX_FRAME_WORDS     : positive range 4 to 64 := 64;
+      G_SKIP_INTERVAL_WORDS : natural                := 5000;
+      G_BER_DEC_WORDS       : positive               := 16384;
+      G_BER_THRESH          : positive               := 255
+    );
+    port (
+      clk_i                : in  std_logic;
+      rst_n_i              : in  std_logic;
+      lane_start_i         : in  std_logic := '1';
+      auto_start_i         : in  std_logic := '1';
+      lane_reset_i         : in  std_logic := '0';
+      standby_req_i        : in  std_logic := '0';
+      no_signal_i          : in  std_logic := '0';
+      near_end_loopback_i  : in  std_logic := '0';
+      s_axis_vc0_tdata     : in  std_logic_vector(31 downto 0) := (others => '0');
+      s_axis_vc0_tkeep     : in  std_logic_vector(3 downto 0)  := (others => '1');
+      s_axis_vc0_tvalid    : in  std_logic                     := '0';
+      s_axis_vc0_tready    : out std_logic;
+      s_axis_vc0_tlast     : in  std_logic                     := '0';
+      s_axis_vc0_tuser     : in  std_logic                     := '0';
+      s_axis_vc1_tdata     : in  std_logic_vector(31 downto 0) := (others => '0');
+      s_axis_vc1_tkeep     : in  std_logic_vector(3 downto 0)  := (others => '1');
+      s_axis_vc1_tvalid    : in  std_logic                     := '0';
+      s_axis_vc1_tready    : out std_logic;
+      s_axis_vc1_tlast     : in  std_logic                     := '0';
+      s_axis_vc1_tuser     : in  std_logic                     := '0';
+      m_axis_vc0_tdata     : out std_logic_vector(31 downto 0);
+      m_axis_vc0_tkeep     : out std_logic_vector(3 downto 0);
+      m_axis_vc0_tvalid    : out std_logic;
+      m_axis_vc0_tready    : in  std_logic                     := '1';
+      m_axis_vc0_tlast     : out std_logic;
+      m_axis_vc0_tuser     : out std_logic;
+      m_axis_vc1_tdata     : out std_logic_vector(31 downto 0);
+      m_axis_vc1_tkeep     : out std_logic_vector(3 downto 0);
+      m_axis_vc1_tvalid    : out std_logic;
+      m_axis_vc1_tready    : in  std_logic                     := '1';
+      m_axis_vc1_tlast     : out std_logic;
+      m_axis_vc1_tuser     : out std_logic;
+      bc_tx_valid_i        : in  std_logic                     := '0';
+      bc_tx_ready_o        : out std_logic;
+      bc_tx_ch_i           : in  std_logic_vector(7 downto 0)  := (others => '0');
+      bc_tx_type_i         : in  std_logic_vector(7 downto 0)  := (others => '0');
+      bc_tx_data_i         : in  std_logic_vector(63 downto 0) := (others => '0');
+      bc_rx_valid_o        : out std_logic;
+      bc_rx_ch_o           : out std_logic_vector(7 downto 0);
+      bc_rx_type_o         : out std_logic_vector(7 downto 0);
+      bc_rx_data_o         : out std_logic_vector(63 downto 0);
+      bc_rx_status_o       : out std_logic_vector(7 downto 0);
+      serdes_tx_10b_o      : out std_logic_vector(9 downto 0);
+      serdes_tx_valid_o    : out std_logic;
+      serdes_rx_10b_i      : in  std_logic_vector(9 downto 0)  := (others => '0');
+      serdes_rx_valid_i    : in  std_logic                     := '0';
+      lane_active_o        : out std_logic;
+      lane_state_o         : out std_logic_vector(3 downto 0);
+      rx_word_sync_o       : out std_logic;
+      tx_ack_pulse_o       : out std_logic;
+      rx_ack_pulse_o       : out std_logic;
+      tx_nack_pulse_o      : out std_logic;
+      rx_nack_pulse_o      : out std_logic;
+      tx_retry_pulse_o     : out std_logic;
+      rx_retry_pulse_o     : out std_logic;
+      tx_skip_pulse_o      : out std_logic;
+      rx_skip_pulse_o      : out std_logic;
+      rx_full_pulse_o      : out std_logic;
+      rx_crc_err_pulse_o   : out std_logic;
+      rx_8b10b_err_pulse_o : out std_logic;
+      ber_err_cnt_o        : out std_logic_vector(7 downto 0);
+      ber_trip_pulse_o     : out std_logic;
+      vc0_tx_credits_o     : out std_logic_vector(7 downto 0);
+      vc1_tx_credits_o     : out std_logic_vector(7 downto 0);
+      fsm_seu_err_o        : out std_logic
+    );
+  end component spfi_core_top;
+
+  component spfi_axil_bridge is
+    generic (
+      G_NUM_LINKS : positive range 1 to 2 := 1
+    );
+    port (
+      clk_i              : in  std_logic;
+      rst_n_i            : in  std_logic;
+      s_axil_i           : in  t_axi4lite_subordinate_in;
+      s_axil_o           : out t_axi4lite_subordinate_out;
+      l0_lane_start_o    : out std_logic;
+      l0_auto_start_o    : out std_logic;
+      l0_lane_reset_o    : out std_logic;
+      l0_standby_req_o   : out std_logic;
+      l0_lb_mode_o       : out std_logic_vector(1 downto 0);
+      l0_lane_active_i   : in  std_logic := '0';
+      l0_lane_state_i    : in  std_logic_vector(3 downto 0) := (others => '0');
+      l0_rx_word_sync_i  : in  std_logic := '0';
+      l0_vc0_credits_i   : in  std_logic_vector(7 downto 0) := (others => '0');
+      l0_vc1_credits_i   : in  std_logic_vector(7 downto 0) := (others => '0');
+      l0_ber_cnt_i       : in  std_logic_vector(7 downto 0) := (others => '0');
+      l0_crc_err_p_i     : in  std_logic := '0';
+      l0_8b10b_err_p_i   : in  std_logic := '0';
+      l0_nack_tx_p_i     : in  std_logic := '0';
+      l0_retry_tx_p_i    : in  std_logic := '0';
+      l0_tx_vc0_tdata_o  : out std_logic_vector(31 downto 0);
+      l0_tx_vc0_tkeep_o  : out std_logic_vector(3 downto 0);
+      l0_tx_vc0_tvalid_o : out std_logic;
+      l0_tx_vc0_tready_i : in  std_logic := '0';
+      l0_tx_vc0_tlast_o  : out std_logic;
+      l0_tx_vc0_tuser_o  : out std_logic;
+      l0_tx_vc1_tdata_o  : out std_logic_vector(31 downto 0);
+      l0_tx_vc1_tkeep_o  : out std_logic_vector(3 downto 0);
+      l0_tx_vc1_tvalid_o : out std_logic;
+      l0_tx_vc1_tready_i : in  std_logic := '0';
+      l0_tx_vc1_tlast_o  : out std_logic;
+      l0_tx_vc1_tuser_o  : out std_logic;
+      l0_rx_vc0_tdata_i  : in  std_logic_vector(31 downto 0) := (others => '0');
+      l0_rx_vc0_tkeep_i  : in  std_logic_vector(3 downto 0)  := (others => '0');
+      l0_rx_vc0_tvalid_i : in  std_logic := '0';
+      l0_rx_vc0_tready_o : out std_logic;
+      l0_rx_vc0_tlast_i  : in  std_logic := '0';
+      l0_rx_vc0_tuser_i  : in  std_logic := '0';
+      l0_rx_vc1_tdata_i  : in  std_logic_vector(31 downto 0) := (others => '0');
+      l0_rx_vc1_tkeep_i  : in  std_logic_vector(3 downto 0)  := (others => '0');
+      l0_rx_vc1_tvalid_i : in  std_logic := '0';
+      l0_rx_vc1_tready_o : out std_logic;
+      l0_rx_vc1_tlast_i  : in  std_logic := '0';
+      l0_rx_vc1_tuser_i  : in  std_logic := '0';
+      l1_lane_start_o    : out std_logic;
+      l1_auto_start_o    : out std_logic;
+      l1_lane_reset_o    : out std_logic;
+      l1_standby_req_o   : out std_logic;
+      l1_lb_mode_o       : out std_logic_vector(1 downto 0);
+      l1_lane_active_i   : in  std_logic := '0';
+      l1_lane_state_i    : in  std_logic_vector(3 downto 0) := (others => '0');
+      l1_rx_word_sync_i  : in  std_logic := '0';
+      l1_vc0_credits_i   : in  std_logic_vector(7 downto 0) := (others => '0');
+      l1_vc1_credits_i   : in  std_logic_vector(7 downto 0) := (others => '0');
+      l1_ber_cnt_i       : in  std_logic_vector(7 downto 0) := (others => '0');
+      l1_crc_err_p_i     : in  std_logic := '0';
+      l1_8b10b_err_p_i   : in  std_logic := '0';
+      l1_nack_tx_p_i     : in  std_logic := '0';
+      l1_retry_tx_p_i    : in  std_logic := '0';
+      l1_tx_vc0_tdata_o  : out std_logic_vector(31 downto 0);
+      l1_tx_vc0_tkeep_o  : out std_logic_vector(3 downto 0);
+      l1_tx_vc0_tvalid_o : out std_logic;
+      l1_tx_vc0_tready_i : in  std_logic := '0';
+      l1_tx_vc0_tlast_o  : out std_logic;
+      l1_tx_vc0_tuser_o  : out std_logic;
+      l1_tx_vc1_tdata_o  : out std_logic_vector(31 downto 0);
+      l1_tx_vc1_tkeep_o  : out std_logic_vector(3 downto 0);
+      l1_tx_vc1_tvalid_o : out std_logic;
+      l1_tx_vc1_tready_i : in  std_logic := '0';
+      l1_tx_vc1_tlast_o  : out std_logic;
+      l1_tx_vc1_tuser_o  : out std_logic;
+      l1_rx_vc0_tdata_i  : in  std_logic_vector(31 downto 0) := (others => '0');
+      l1_rx_vc0_tkeep_i  : in  std_logic_vector(3 downto 0)  := (others => '0');
+      l1_rx_vc0_tvalid_i : in  std_logic := '0';
+      l1_rx_vc0_tready_o : out std_logic;
+      l1_rx_vc0_tlast_i  : in  std_logic := '0';
+      l1_rx_vc0_tuser_i  : in  std_logic := '0';
+      l1_rx_vc1_tdata_i  : in  std_logic_vector(31 downto 0) := (others => '0');
+      l1_rx_vc1_tkeep_i  : in  std_logic_vector(3 downto 0)  := (others => '0');
+      l1_rx_vc1_tvalid_i : in  std_logic := '0';
+      l1_rx_vc1_tready_o : out std_logic;
+      l1_rx_vc1_tlast_i  : in  std_logic := '0';
+      l1_rx_vc1_tuser_i  : in  std_logic := '0'
+    );
+  end component spfi_axil_bridge;
+
+  signal spfi_fsm_seu_err : std_logic := '0';
+  signal spfi_axil_i      : t_axi4lite_subordinate_in  := c_axi4lite_subordinate_in_zero;
+  signal spfi_axil_o      : t_axi4lite_subordinate_out := c_axi4lite_subordinate_out_zero;
+
+  -- Optional Gigabit Ethernet MAC Core (rtl/eth_mac/)
+  component eth_mac_top is
+    generic (
+      G_USE_RX_ASYNC_FIFO : boolean  := true;
+      G_ENABLE_MII_MODE   : boolean  := false;
+      G_MDIO_CLK_DIV      : positive := 20
+    );
+    port (
+      clk_i              : in  std_logic;
+      rst_n_i            : in  std_logic;
+      mii_mode_i         : in  std_logic                    := '0';
+      s_axis_tx_tdata    : in  std_logic_vector(7 downto 0) := (others => '0');
+      s_axis_tx_tvalid   : in  std_logic                    := '0';
+      s_axis_tx_tready   : out std_logic;
+      s_axis_tx_tlast    : in  std_logic                    := '0';
+      s_axis_tx_tuser    : in  std_logic                    := '0';
+      m_axis_rx_tdata    : out std_logic_vector(7 downto 0);
+      m_axis_rx_tvalid   : out std_logic;
+      m_axis_rx_tready   : in  std_logic                    := '1';
+      m_axis_rx_tlast    : out std_logic;
+      m_axis_rx_tuser    : out std_logic;
+      gmii_txd_o         : out std_logic_vector(7 downto 0);
+      gmii_tx_en_o       : out std_logic;
+      gmii_tx_er_o       : out std_logic;
+      gmii_rxc_i         : in  std_logic                    := '0';
+      gmii_rxd_i         : in  std_logic_vector(7 downto 0) := (others => '0');
+      gmii_rx_dv_i       : in  std_logic                    := '0';
+      gmii_rx_er_i       : in  std_logic                    := '0';
+      mdio_req_valid_i   : in  std_logic                    := '0';
+      mdio_req_rw_i      : in  std_logic                    := '1';
+      mdio_req_phy_i     : in  std_logic_vector(4 downto 0) := (others => '0');
+      mdio_req_reg_i     : in  std_logic_vector(4 downto 0) := (others => '0');
+      mdio_req_wdata_i   : in  std_logic_vector(15 downto 0) := (others => '0');
+      mdio_req_ready_o   : out std_logic;
+      mdio_rsp_valid_o   : out std_logic;
+      mdio_rsp_rdata_o   : out std_logic_vector(15 downto 0);
+      mdc_o              : out std_logic;
+      mdio_i             : in  std_logic                    := '1';
+      mdio_o             : out std_logic;
+      mdio_t_o           : out std_logic;
+      tx_done_pulse_o    : out std_logic;
+      rx_fcs_ok_pulse_o  : out std_logic;
+      rx_fcs_err_pulse_o : out std_logic;
+      fsm_seu_err_o      : out std_logic
+    );
+  end component eth_mac_top;
+
+  component eth_axis_bridge is
+    generic (
+      G_FIFO_DEPTH_WORDS : positive := 64
+    );
+    port (
+      clk_i                : in  std_logic;
+      rst_n_i              : in  std_logic;
+      s_axil_i             : in  t_axi4lite_subordinate_in;
+      s_axil_o             : out t_axi4lite_subordinate_out;
+      ext_s_axis_tx_tdata  : in  std_logic_vector(7 downto 0) := (others => '0');
+      ext_s_axis_tx_tvalid : in  std_logic                    := '0';
+      ext_s_axis_tx_tready : out std_logic;
+      ext_s_axis_tx_tlast  : in  std_logic                    := '0';
+      ext_s_axis_tx_tuser  : in  std_logic                    := '0';
+      ext_m_axis_rx_tdata  : out std_logic_vector(7 downto 0);
+      ext_m_axis_rx_tvalid : out std_logic;
+      ext_m_axis_rx_tready : in  std_logic                    := '1';
+      ext_m_axis_rx_tlast  : out std_logic;
+      ext_m_axis_rx_tuser  : out std_logic;
+      mac_m_axis_tx_tdata  : out std_logic_vector(7 downto 0);
+      mac_m_axis_tx_tvalid : out std_logic;
+      mac_m_axis_tx_tready : in  std_logic                    := '1';
+      mac_m_axis_tx_tlast  : out std_logic;
+      mac_m_axis_tx_tuser  : out std_logic;
+      mac_s_axis_rx_tdata  : in  std_logic_vector(7 downto 0) := (others => '0');
+      mac_s_axis_rx_tvalid : in  std_logic                    := '0';
+      mac_s_axis_rx_tready : out std_logic;
+      mac_s_axis_rx_tlast  : in  std_logic                    := '0';
+      mac_s_axis_rx_tuser  : in  std_logic                    := '0';
+      mii_mode_ext_i       : in  std_logic := '0';
+      mii_mode_eff_o       : out std_logic;
+      tx_done_pulse_i      : in  std_logic := '0';
+      rx_fcs_ok_pulse_i    : in  std_logic := '0';
+      rx_fcs_err_pulse_i   : in  std_logic := '0';
+      mdio_req_valid_o     : out std_logic;
+      mdio_req_rw_o        : out std_logic;
+      mdio_req_phy_o       : out std_logic_vector(4 downto 0);
+      mdio_req_reg_o       : out std_logic_vector(4 downto 0);
+      mdio_req_wdata_o     : out std_logic_vector(15 downto 0);
+      mdio_req_ready_i     : in  std_logic := '1';
+      mdio_rsp_valid_i     : in  std_logic := '0';
+      mdio_rsp_rdata_i     : in  std_logic_vector(15 downto 0) := (others => '0');
+      fsm_seu_err_o        : out std_logic
+    );
+  end component eth_axis_bridge;
+
+  signal eth_fsm_seu_err : std_logic := '0';
+  signal eth_axil_i      : t_axi4lite_subordinate_in  := c_axi4lite_subordinate_in_zero;
+  signal eth_axil_o      : t_axi4lite_subordinate_out := c_axi4lite_subordinate_out_zero;
+
+  -- Optional CAN 2.0B / CAN-FD Controller (rtl/can_ctrl/, excluded from open-tier exports)
+  component can_axil_top is
+    generic (
+      G_ENABLE_FT  : boolean               := false;
+      G_FIFO_DEPTH : positive range 2 to 4 := 4
+    );
+    port (
+      clk_i                : in  std_logic;
+      rst_n_i              : in  std_logic;
+      s_axil_i             : in  t_axi4lite_subordinate_in;
+      s_axil_o             : out t_axi4lite_subordinate_out;
+      can_tx_o             : out std_logic;
+      can_rx_i             : in  std_logic := '1';
+      fifo_par_inj_i       : in  std_logic := '0';
+      irq_o                : out std_logic;
+      fifo_par_err_pulse_o : out std_logic;
+      fsm_seu_err_o        : out std_logic
+    );
+  end component can_axil_top;
+
+  signal can_fsm_seu_err  : std_logic := '0';
+  signal can_fifo_par_p_s : std_logic := '0';
+  signal can_rx_sync_s    : std_logic := '1';
+  signal can_axil_i      : t_axi4lite_subordinate_in  := c_axi4lite_subordinate_in_zero;
+  signal can_axil_o      : t_axi4lite_subordinate_out := c_axi4lite_subordinate_out_zero;
+
+  -- Optional Scatter-Gather DMA Engine (rtl/dma/, excluded from open-tier exports)
+  component sg_dma_engine is
+    generic (
+      G_ENABLE_FT          : boolean  := false;
+      G_DMA_TIMEOUT_CYCLES : positive := 128
+    );
+    port (
+      clk_i            : in  std_logic;
+      rst_n_i          : in  std_logic;
+      s_axil_csr_i     : in  t_axi4lite_subordinate_in;
+      s_axil_csr_o     : out t_axi4lite_subordinate_out;
+      m_axil_mem_o     : out t_axi4lite_manager_out;
+      m_axil_mem_i     : in  t_axi4lite_manager_in;
+      m_axis_tx_tdata  : out std_logic_vector(31 downto 0);
+      m_axis_tx_tkeep  : out std_logic_vector(3 downto 0);
+      m_axis_tx_tvalid : out std_logic;
+      m_axis_tx_tready : in  std_logic := '0';
+      m_axis_tx_tlast  : out std_logic;
+      m_axis_tx_tuser  : out std_logic;
+      s_axis_rx_tdata  : in  std_logic_vector(31 downto 0) := (others => '0');
+      s_axis_rx_tkeep  : in  std_logic_vector(3 downto 0)  := (others => '1');
+      s_axis_rx_tvalid : in  std_logic                     := '0';
+      s_axis_rx_tready : out std_logic;
+      s_axis_rx_tlast  : in  std_logic                     := '0';
+      s_axis_rx_tuser  : in  std_logic                     := '0';
+      irq_o            : out std_logic;
+      dma_err_pulse_o  : out std_logic;
+      fsm_seu_err_o    : out std_logic
+    );
+  end component sg_dma_engine;
+
+  signal dma_fsm_seu_err : std_logic := '0';
+  signal dma_csr_axil_i  : t_axi4lite_subordinate_in  := c_axi4lite_subordinate_in_zero;
+  signal dma_csr_axil_o  : t_axi4lite_subordinate_out := c_axi4lite_subordinate_out_zero;
+  signal dma_m_axil_o    : t_axi4lite_manager_out     := c_axi4lite_subordinate_in_zero;
+  signal dma_m_axil_i    : t_axi4lite_manager_in      := c_axi4lite_subordinate_out_zero;
+
+  -- Optional Configurable Crypto & Secure Boot Subsystem (rtl/crypto/, excluded from open-tier exports)
+  component crypto_top is
+    generic (
+      G_ENABLE_FT      : boolean := false;
+      G_CRYPTO_SHA256  : boolean := true;
+      G_CRYPTO_AES_GCM : boolean := true;
+      G_CRYPTO_ASCON   : boolean := false
+    );
+    port (
+      clk_i                : in  std_logic;
+      rst_n_i              : in  std_logic;
+      s_axil_i             : in  t_axi4lite_subordinate_in;
+      s_axil_o             : out t_axi4lite_subordinate_out;
+      dcls_mismatch_i      : in  std_logic := '0';
+      ecc_ue_alert_i       : in  std_logic := '0';
+      crypto_fault_inj_i   : in  std_logic := '0';
+      crypto_fault_pulse_o : out std_logic;
+      fsm_seu_err_o        : out std_logic
+    );
+  end component crypto_top;
+
+  signal crypto_fsm_seu_err : std_logic := '0';
+  signal crypto_axil_i      : t_axi4lite_subordinate_in  := c_axi4lite_subordinate_in_zero;
+  signal crypto_axil_o      : t_axi4lite_subordinate_out := c_axi4lite_subordinate_out_zero;
+
+  -- Optional SpaceWire CPTP (PID 0x02) PUS-C Mailbox (@ 0xF006_0000, excluded from open-tier exports)
+  component spw_cptp_demux is
+    generic (
+      G_MAX_PKT_BYTES : positive := 512
+    );
+    port (
+      clk_i           : in  std_logic;
+      rst_n_i         : in  std_logic;
+      s_axil_i        : in  t_axi4lite_subordinate_in;
+      s_axil_o        : out t_axi4lite_subordinate_out;
+      spw_rx_valid_i  : in  std_logic := '0';
+      spw_rx_ready_o  : out std_logic;
+      spw_rx_data_i   : in  std_logic_vector(7 downto 0) := (others => '0');
+      spw_rx_eop_i    : in  std_logic := '0';
+      spw_rx_eep_i    : in  std_logic := '0';
+      spw_tx_valid_o  : out std_logic;
+      spw_tx_ready_i  : in  std_logic := '1';
+      spw_tx_data_o   : out std_logic_vector(7 downto 0);
+      spw_tx_eop_o    : out std_logic;
+      spw_tx_eep_o    : out std_logic;
+      rmap_rx_valid_o : out std_logic;
+      rmap_rx_ready_i : in  std_logic := '1';
+      rmap_rx_data_o  : out std_logic_vector(7 downto 0);
+      rmap_rx_eop_o   : out std_logic;
+      rmap_rx_eep_o   : out std_logic;
+      rmap_tx_valid_i : in  std_logic := '0';
+      rmap_tx_ready_o : out std_logic;
+      rmap_tx_data_i  : in  std_logic_vector(7 downto 0) := (others => '0');
+      rmap_tx_eop_i   : in  std_logic := '0';
+      rmap_tx_eep_i   : in  std_logic := '0';
+      rx_irq_o        : out std_logic;
+      fsm_seu_err_o   : out std_logic
+    );
+  end component spw_cptp_demux;
+
+  signal cptp_fsm_seu_err : std_logic := '0';
+  signal cptp_axil_i      : t_axi4lite_subordinate_in  := c_axi4lite_subordinate_in_zero;
+  signal cptp_axil_o      : t_axi4lite_subordinate_out := c_axi4lite_subordinate_out_zero;
+
+  -- Baseline FT Hardening Components (excluded in open-tier customer exports)
+  component axil_integrity_guard is
+    generic (
+      G_TIMEOUT_CYCLES : positive := 256
+    );
+    port (
+      clk_i              : in  std_logic;
+      rst_n_i            : in  std_logic;
+      clear_err_i        : in  std_logic := '0';
+      parity_inj_i       : in  std_logic := '0';
+      s_axil_i           : in  t_axi4lite_subordinate_in;
+      s_axil_o           : out t_axi4lite_subordinate_out;
+      m_axil_o           : out t_axi4lite_manager_out;
+      m_axil_i           : in  t_axi4lite_manager_in;
+      parity_err_pulse_o : out std_logic;
+      timeout_pulse_o    : out std_logic;
+      fail_addr_o        : out std_logic_vector(31 downto 0);
+      fail_info_o        : out std_logic_vector(31 downto 0);
+      fsm_seu_err_o      : out std_logic
+    );
+  end component axil_integrity_guard;
+
+  component rvft_tmr_reg is
+    generic (
+      G_WIDTH : positive := 32
+    );
+    port (
+      clk_i            : in  std_logic;
+      rst_n_i          : in  std_logic;
+      reset_val_i      : in  std_logic_vector(G_WIDTH - 1 downto 0) := (others => '0');
+      we_i             : in  std_logic;
+      d_i              : in  std_logic_vector(G_WIDTH - 1 downto 0);
+      seu_inj_en_i     : in  std_logic := '0';
+      seu_inj_mask_i   : in  std_logic_vector(G_WIDTH - 1 downto 0) := (others => '0');
+      q_o              : out std_logic_vector(G_WIDTH - 1 downto 0);
+      disagree_pulse_o : out std_logic
+    );
+  end component rvft_tmr_reg;
+
+  component rvft_window_wdt is
+    generic (
+      G_USE_EXT_WDT_CLK  : boolean  := false;
+      G_RST_PULSE_CYCLES : positive := 8;
+      G_CLK_RATIO_EXP    : positive := 1;
+      G_HB_WDT_TICKS     : positive := 16
+    );
+    port (
+      clk_i              : in  std_logic;
+      rst_n_i            : in  std_logic;
+      clk_wdt_i          : in  std_logic := '0';
+      en_i               : in  std_logic;
+      warm_rst_en_i      : in  std_logic;
+      win_min_i          : in  std_logic_vector(11 downto 0);
+      win_max_i          : in  std_logic_vector(11 downto 0);
+      kick_pulse_i       : in  std_logic;
+      clear_faults_i     : in  std_logic;
+      active_o           : out std_logic;
+      early_fault_o      : out std_logic;
+      late_fault_o       : out std_logic;
+      warm_rst_latched_o : out std_logic;
+      cnt_snap_o         : out std_logic_vector(11 downto 0);
+      wdt_warm_rst_o     : out std_logic;
+      wdt_alert_o        : out std_logic;
+      clk_fail_alert_o   : out std_logic;
+      sys_clk_stall_o    : out std_logic;
+      wdt_clk_stall_o    : out std_logic;
+      freq_drift_fault_o : out std_logic;
+      ratio_meas_o       : out std_logic_vector(11 downto 0);
+      ratio_exp_o        : out std_logic_vector(11 downto 0)
+    );
+  end component rvft_window_wdt;
+
+  component rvft_fdir_escalator is
+    generic (
+      G_ENABLE_TMR_CSRS : boolean := true
+    );
+    port (
+      clk_i             : in  std_logic;
+      rst_n_i           : in  std_logic;
+      en_i              : in  std_logic;
+      clr_safe_mode_i   : in  std_logic;
+      clear_counters_i  : in  std_logic;
+      threshold_n_i     : in  std_logic_vector(3 downto 0);
+      window_div16_i    : in  std_logic_vector(15 downto 0);
+      dcls_rollback_p_i : in  std_logic;
+      wdt_rst_p_i       : in  std_logic;
+      ecc_ue_p_i        : in  std_logic;
+      bus_par_err_p_i   : in  std_logic;
+      tmr_seu_inj_i     : in  std_logic := '0';
+      safe_mode_o       : out std_logic;
+      cause_dcls_o      : out std_logic;
+      cause_wdt_o       : out std_logic;
+      cause_ecc_ue_o    : out std_logic;
+      cause_bus_par_o   : out std_logic;
+      win_fault_cnt_o   : out std_logic_vector(7 downto 0);
+      escalation_cnt_o  : out std_logic_vector(15 downto 0);
+      tmr_disagree_o    : out std_logic
+    );
+  end component rvft_fdir_escalator;
+
+  -- Guarded internal AXI4-Lite bus signals (between bus guard and subordinate demux)
+  signal guarded_axil_i     : t_axi4lite_subordinate_in  := c_axi4lite_subordinate_in_zero;
+  signal guarded_axil_o     : t_axi4lite_subordinate_out := c_axi4lite_subordinate_out_zero;
+  signal bus_parity_err_p   : std_logic := '0';
+  signal bus_timeout_p      : std_logic := '0';
+  signal bus_fail_addr_s    : std_logic_vector(31 downto 0) := (others => '0');
+  signal bus_fail_info_s    : std_logic_vector(31 downto 0) := (others => '0');
+  signal bus_guard_seu_err  : std_logic := '0';
+
+  -- Windowed WDT signals
+  signal wdt_ctrl_en_s      : std_logic := '0';
+  signal wdt_ctrl_wrst_en_s : std_logic := '0';
+  signal wdt_ctrl_win_min_s : std_logic_vector(11 downto 0) := (others => '0');
+  signal wdt_ctrl_win_max_s : std_logic_vector(11 downto 0) := (others => '1');
+  signal wdt_ctrl_kick_s    : std_logic := '0';
+  signal wdt_st_active_s    : std_logic := '0';
+  signal wdt_st_early_s     : std_logic := '0';
+  signal wdt_st_late_s      : std_logic := '0';
+  signal wdt_st_wrst_s      : std_logic := '0';
+  signal wdt_st_cnt_s       : std_logic_vector(11 downto 0) := (others => '0');
+  signal wdt_warm_rst_s     : std_logic := '0';
+  signal wdt_warm_rst_prev_r: std_logic := '0';
+  signal dcls_rb_prev_r     : std_logic := '0';
+  signal clk_mon_alert_s    : std_logic := '0';
+  signal clk_mon_sys_stl_s  : std_logic := '0';
+  signal clk_mon_wdt_stl_s  : std_logic := '0';
+  signal clk_mon_drift_s    : std_logic := '0';
+  signal clk_mon_ratio_m_s  : std_logic_vector(11 downto 0) := (others => '0');
+  signal clk_mon_ratio_e_s  : std_logic_vector(11 downto 0) := (others => '0');
+
+  -- FDIR Escalator signals
+  signal fdir_ctrl_en_s     : std_logic := '1';
+  signal fdir_clr_safe_s    : std_logic := '0';
+  signal fdir_thresh_n_s    : std_logic_vector(3 downto 0)  := "0100";
+  signal fdir_win_div16_s   : std_logic_vector(15 downto 0) := x"1000";
+  signal fdir_safe_mode_s   : std_logic := '0';
+  signal fdir_cause_dcls_s  : std_logic := '0';
+  signal fdir_cause_wdt_s   : std_logic := '0';
+  signal fdir_cause_ecc_s   : std_logic := '0';
+  signal fdir_cause_bus_s   : std_logic := '0';
+  signal fdir_win_cnt_s     : std_logic_vector(7 downto 0)  := (others => '0');
+  signal fdir_esc_cnt_s     : std_logic_vector(15 downto 0) := (others => '0');
+  signal fdir_tmr_dis_s     : std_logic := '0';
+
+  -- Hardware 64-bit CCSDS CUC Time (PFC 40) signals
+  signal cuc_ctrl_en_s      : std_logic := '1';
+  signal cuc_ctrl_load_s    : std_logic := '0';
+  signal cuc_ctrl_sync_pps_s: std_logic := '1';
+  signal cuc_ctrl_sync_spw_s: std_logic := '1';
+  signal cuc_sec_rd_s       : std_logic := '0';
+  signal cuc_load_sec_s     : std_logic_vector(31 downto 0) := (others => '0');
+  signal cuc_load_subsec_s  : std_logic_vector(31 downto 0) := (others => '0');
+  signal cuc_sec_u          : unsigned(31 downto 0) := (others => '0');
+  signal cuc_subsec_u       : unsigned(31 downto 0) := (others => '0');
+  signal cuc_subsec_snap_r  : std_logic_vector(31 downto 0) := (others => '0');
+  signal cuc_subsec_eff_s   : std_logic_vector(31 downto 0) := (others => '0');
+  signal cuc_snap_valid_r   : std_logic := '0';
+  signal cuc_pps_snap_sec_r : std_logic_vector(31 downto 0) := (others => '0');
+  signal cuc_pps_snap_sub_r : std_logic_vector(31 downto 0) := (others => '0');
+  signal spw_tc_sync1_r     : std_logic := '0';
+  signal spw_tc_sync2_r     : std_logic := '0';
+  signal spw_tc_prev_r      : std_logic := '0';
+
+  -- AMD SEM CRAM scrubber hook signals
+  signal sem_uncorr_s1_r    : std_logic := '0';
+  signal sem_uncorr_s2_r    : std_logic := '0';
+  signal sem_uncorr_prev_r  : std_logic := '0';
+  signal sem_uncorr_latch_r : std_logic := '0';
+  signal sem_uncorr_cnt_u   : unsigned(15 downto 0) := (others => '0');
+  signal sem_raw_eff_s      : std_logic_vector(7 downto 0) := (others => '0');
+
+  -- Centralized FDIR counters (split IMEM/DMEM, bus, DMA, crypto, CAN FIFO parity, recovery)
+  signal imem_ce_cnt_u      : unsigned(31 downto 0) := (others => '0');
+  signal imem_ue_cnt_u      : unsigned(31 downto 0) := (others => '0');
+  signal dmem_ce_cnt_u      : unsigned(31 downto 0) := (others => '0');
+  signal dmem_ue_cnt_u      : unsigned(31 downto 0) := (others => '0');
+  signal bus_par_cnt_u      : unsigned(31 downto 0) := (others => '0');
+  signal bus_to_cnt_u       : unsigned(31 downto 0) := (others => '0');
+  signal dma_err_cnt_u      : unsigned(31 downto 0) := (others => '0');
+  signal crypto_flt_cnt_u   : unsigned(31 downto 0) := (others => '0');
+  signal can_fifo_par_cnt_u : unsigned(31 downto 0) := (others => '0');
+  signal dma_err_pulse_s    : std_logic := '0';
+  signal crypto_flt_pulse_s : std_logic := '0';
+
+  -- TMR-protected critical CSR signals
+  signal tmr_boot_cause_s   : std_logic_vector(0 downto 0)  := "0";
+  signal tmr_recovery_cnt_s : std_logic_vector(31 downto 0) := (others => '0');
+  signal tmr_chkpt0_s       : std_logic_vector(31 downto 0) := (others => '0');
+  signal tmr_chkpt1_s       : std_logic_vector(31 downto 0) := (others => '0');
+  signal tmr_scrub_ctrl_s   : std_logic_vector(2 downto 0)  := "111";
+  signal tmr_fault_latch_s  : std_logic_vector(1 downto 0)  := "00";
+  signal tmr_disagree_s     : std_logic := '0';
+  signal sup_wr_addr_r      : std_logic_vector(7 downto 2)  := (others => '0');
+  signal sup_rd_addr_r      : std_logic_vector(7 downto 2)  := (others => '0');
+  signal sup_rd_active_r    : std_logic := '0';
+  signal sup_wr_b_done_s    : std_logic;
+  signal chkpt0_we_s        : std_logic;
+  signal chkpt1_we_s        : std_logic;
+  signal scrub_ctrl_we_s    : std_logic;
+  signal fault_latch_we_s   : std_logic;
+  signal fault_latch_next_s : std_logic_vector(1 downto 0);
+  signal eff_dcls_en_s      : std_logic;
+  signal eff_scrub_en_s     : std_logic;
+  signal eff_auto_rb_s      : std_logic;
+  signal eff_dcls_latch_s   : std_logic;
+  signal eff_ue_latch_s     : std_logic;
+  signal eff_boot_cause_s   : std_logic;
+  signal rec_inc_pulse_s    : std_logic;
+  signal rec_we_s           : std_logic;
+  signal rec_next_val_s     : std_logic_vector(31 downto 0);
+  signal boot_cause_we_s    : std_logic;
+  signal boot_cause_next_s  : std_logic_vector(0 downto 0);
+
+  function bool_to_sl(b : boolean) return std_logic is
+  begin
+    if b then return '1'; else return '0'; end if;
+  end function bool_to_sl;
+
+  function spfi_links_cap(en : boolean; n : positive) return std_logic_vector is
+  begin
+    if en then
+      return std_logic_vector(to_unsigned(n, 2));
+    else
+      return "00";
+    end if;
+  end function spfi_links_cap;
+
+  -- SOC_CAPS compile-time constants
+  constant C_CAPS_FT        : std_logic := bool_to_sl(G_ENABLE_FT);
+  constant C_CAPS_EXT       : std_logic := bool_to_sl(G_ENABLE_EXT_PERIPH);
+  constant C_CAPS_SPFI_LNK  : std_logic_vector(1 downto 0) := spfi_links_cap(G_ENABLE_SPACEFIBRE, G_NUM_SPACEFIBRE_LINKS);
+  constant C_CAPS_CAN       : std_logic := bool_to_sl(G_ENABLE_CAN);
+  constant C_CAPS_DMA       : std_logic := bool_to_sl(G_ENABLE_SG_DMA);
+  constant C_CAPS_ETH       : std_logic := bool_to_sl(G_ENABLE_ETH_MAC);
+  constant C_CAPS_CRYPTO    : std_logic := bool_to_sl(G_ENABLE_CRYPTO);
+  constant C_CAPS_SHA256    : std_logic := bool_to_sl(G_ENABLE_CRYPTO and G_CRYPTO_SHA256);
+  constant C_CAPS_AES_GCM   : std_logic := bool_to_sl(G_ENABLE_CRYPTO and G_CRYPTO_AES_GCM);
+  constant C_CAPS_ASCON     : std_logic := bool_to_sl(G_ENABLE_CRYPTO and G_CRYPTO_ASCON);
+  constant C_CAPS_TIER      : std_logic_vector(3 downto 0) := std_logic_vector(to_unsigned(G_TIER_CLASS, 4));
+  constant C_CAPS_TMR       : std_logic := bool_to_sl(G_ENABLE_FT and G_ENABLE_TMR_CSRS);
+  constant C_CAPS_SEM       : std_logic := bool_to_sl(G_ENABLE_FT and G_ENABLE_SEM_HOOK);
+  constant C_CAPS_CPTP      : std_logic := bool_to_sl(G_ENABLE_SPW_CPTP);
+
+  -- Nominal CUC sub-second increment per clk_i cycle = round(2^32 / G_CLOCK_FREQUENCY)
+  function calc_cuc_inc(clk_hz : natural) return unsigned is
+    variable v_khz : natural := clk_hz / 1000;
+    variable v_inc : natural;
+  begin
+    if v_khz = 0 then
+      return to_unsigned(43, 32);
+    else
+      v_inc := ((1073741824 / v_khz) * 4 + 500) / 1000;
+      if v_inc = 0 then
+        v_inc := 1;
+      end if;
+      return to_unsigned(v_inc, 32);
+    end if;
+  end function calc_cuc_inc;
+
+  constant C_CUC_SUBSEC_INC : unsigned(31 downto 0) := calc_cuc_inc(G_CLOCK_FREQUENCY);
 
   constant C_SYS_CLK_MHZ : positive := G_CLOCK_FREQUENCY / 1_000_000;
 
@@ -293,6 +1121,22 @@ architecture rtl of bcai_rvft_top is
   signal mission_chkpt_0_s     : std_logic_vector(31 downto 0);
   signal mission_chkpt_1_s     : std_logic_vector(31 downto 0);
 
+  -- 1-PPS 2-FF ASYNC_REG synchronizer, rising-edge capture timestamp & pulse counter
+  signal pps_sync1_r           : std_logic := '0';
+  signal pps_sync2_r           : std_logic := '0';
+  signal pps_prev_r            : std_logic := '0';
+  signal sys_tick_u            : unsigned(31 downto 0) := (others => '0');
+  signal pps_timestamp_r       : std_logic_vector(31 downto 0) := (others => '0');
+  signal pps_count_u           : unsigned(31 downto 0) := (others => '0');
+
+  attribute ASYNC_REG : string;
+  attribute ASYNC_REG of pps_sync1_r     : signal is "TRUE";
+  attribute ASYNC_REG of pps_sync2_r     : signal is "TRUE";
+  attribute ASYNC_REG of spw_tc_sync1_r  : signal is "TRUE";
+  attribute ASYNC_REG of spw_tc_sync2_r  : signal is "TRUE";
+  attribute ASYNC_REG of sem_uncorr_s1_r : signal is "TRUE";
+  attribute ASYNC_REG of sem_uncorr_s2_r : signal is "TRUE";
+
   signal dcls_mismatch_latched : std_logic := '0';
   signal ecc_ue_latched        : std_logic := '0';
   signal imem_scrub_active     : std_logic;
@@ -352,23 +1196,31 @@ architecture rtl of bcai_rvft_top is
   signal dmem_host_ce       : std_logic;
   signal dmem_host_ue       : std_logic;
 
-  -- Safe one-hot 2-to-1 AXI4-Lite Arbiter FSM
-  subtype t_arb_state is std_logic_vector(4 downto 0);
-  constant ARB_IDLE  : t_arb_state := "00001";
-  constant ARB_M0_WR : t_arb_state := "00010"; -- RMAP write
-  constant ARB_M0_RD : t_arb_state := "00100"; -- RMAP read
-  constant ARB_M1_WR : t_arb_state := "01000"; -- CPU write
-  constant ARB_M1_RD : t_arb_state := "10000"; -- CPU read
+  -- Safe one-hot 3-to-1 AXI4-Lite Arbiter FSM (M0=RMAP, M1=CPU, M2=SG-DMA)
+  subtype t_arb_state is std_logic_vector(6 downto 0);
+  constant ARB_IDLE  : t_arb_state := "0000001";
+  constant ARB_M0_WR : t_arb_state := "0000010"; -- RMAP write
+  constant ARB_M0_RD : t_arb_state := "0000100"; -- RMAP read
+  constant ARB_M1_WR : t_arb_state := "0001000"; -- CPU write
+  constant ARB_M1_RD : t_arb_state := "0010000"; -- CPU read
+  constant ARB_M2_WR : t_arb_state := "0100000"; -- SG-DMA write
+  constant ARB_M2_RD : t_arb_state := "1000000"; -- SG-DMA read
 
   signal arb_state     : t_arb_state := ARB_IDLE;
-  signal arb_last_m1_r : std_logic := '0';
-  signal arb_tgt_r     : std_logic_vector(1 downto 0) := "00"; -- 00=IMEM, 01=DMEM, 10=SUP, 11=EXT
+  signal arb_rr_ptr_r  : unsigned(1 downto 0) := (others => '0'); -- Fair 3-master round-robin pointer
+  signal arb_tgt_r     : std_logic_vector(3 downto 0) := "0000";
   signal arb_seu_err_r : std_logic := '0';
 
-  constant TGT_IMEM : std_logic_vector(1 downto 0) := "00";
-  constant TGT_DMEM : std_logic_vector(1 downto 0) := "01";
-  constant TGT_SUP  : std_logic_vector(1 downto 0) := "10";
-  constant TGT_EXT  : std_logic_vector(1 downto 0) := "11";
+  constant TGT_IMEM   : std_logic_vector(3 downto 0) := "0000";
+  constant TGT_DMEM   : std_logic_vector(3 downto 0) := "0001";
+  constant TGT_SUP    : std_logic_vector(3 downto 0) := "0010";
+  constant TGT_EXT    : std_logic_vector(3 downto 0) := "0011";
+  constant TGT_SPFI   : std_logic_vector(3 downto 0) := "0100";
+  constant TGT_CAN    : std_logic_vector(3 downto 0) := "0101";
+  constant TGT_DMA    : std_logic_vector(3 downto 0) := "0110";
+  constant TGT_CRYPTO : std_logic_vector(3 downto 0) := "0111";
+  constant TGT_ETH    : std_logic_vector(3 downto 0) := "1000";
+  constant TGT_CPTP   : std_logic_vector(3 downto 0) := "1001";
 
   -- Safe one-hot BRAM AXI4-Lite adapter state type
   subtype t_baxil_state is std_logic_vector(3 downto 0);
@@ -442,6 +1294,18 @@ architecture rtl of bcai_rvft_top is
       return TGT_DMEM;
     elsif addr(31 downto 8) = x"F00000" then
       return TGT_SUP;
+    elsif G_ENABLE_SPACEFIBRE and addr(31 downto 12) = x"F0010" then
+      return TGT_SPFI;
+    elsif G_ENABLE_CAN and addr(31 downto 12) = x"F0020" then
+      return TGT_CAN;
+    elsif G_ENABLE_SG_DMA and addr(31 downto 12) = x"F0030" then
+      return TGT_DMA;
+    elsif G_ENABLE_CRYPTO and addr(31 downto 12) = x"F0040" then
+      return TGT_CRYPTO;
+    elsif G_ENABLE_ETH_MAC and addr(31 downto 12) = x"F0050" then
+      return TGT_ETH;
+    elsif G_ENABLE_SPW_CPTP and addr(31 downto 12) = x"F0060" then
+      return TGT_CPTP;
     else
       return TGT_EXT;
     end if;
@@ -550,7 +1414,7 @@ begin
   -- 2. Processor Subsystem: Dual-Core Lockstep (G_ENABLE_FT=true) or
   --    Open-Tier Single-Core NEORV32 (G_ENABLE_FT=false)
   -- ---------------------------------------------------------------------------
-  eff_cpu_hold_reset  <= boot_hold_override_r or ctrl_cpu_hold_reset;
+  eff_cpu_hold_reset  <= boot_hold_override_r or ctrl_cpu_hold_reset or wdt_warm_rst_s;
   status_cpu_in_reset <= eff_cpu_hold_reset or dcls_rollback;
 
   gen_cpu_ft : if G_ENABLE_FT generate
@@ -567,16 +1431,18 @@ begin
         RISCV_ISA_Zicntr   => G_RISCV_ISA_Zicntr,
         RISCV_ISA_Zfinx    => G_RISCV_ISA_Zfinx,
         RISCV_ISA_Zba      => G_RISCV_ISA_Zba,
-        RISCV_ISA_Zbb      => G_RISCV_ISA_Zbb,
-        RISCV_ISA_Zbs      => G_RISCV_ISA_Zbs,
-        G_LOCKSTEP_DELAY   => G_LOCKSTEP_DELAY,
-        G_ROLLBACK_CYCLES  => G_ROLLBACK_CYCLES
+        RISCV_ISA_Zbb       => G_RISCV_ISA_Zbb,
+        RISCV_ISA_Zbs       => G_RISCV_ISA_Zbs,
+        G_ENABLE_EXT_PERIPH    => G_ENABLE_EXT_PERIPH,
+        G_RS422_TX_HOLD_CYCLES => G_RS422_TX_HOLD_CYCLES,
+        G_LOCKSTEP_DELAY       => G_LOCKSTEP_DELAY,
+        G_ROLLBACK_CYCLES      => G_ROLLBACK_CYCLES
       )
       port map (
         clk_i                 => clk_i,
         rst_n_i               => rst_n_i,
-        dcls_en_i             => ctrl_dcls_en,
-        auto_rollback_en_i    => ctrl_auto_rollback,
+        dcls_en_i             => eff_dcls_en_s,
+        auto_rollback_en_i    => eff_auto_rb_s,
         cpu_hold_reset_i      => eff_cpu_hold_reset,
         dcls_mismatch_pulse_o => dcls_mismatch_pulse,
         dcls_rollback_o       => dcls_rollback,
@@ -597,8 +1463,27 @@ begin
         xbus_err_i            => cpu_xbus_err,
         uart0_txd_o           => uart0_txd_o,
         uart0_rxd_i           => uart0_rxd_i,
+        uart0_rts_o           => uart0_rts_o,
+        uart0_cts_i           => uart0_cts_i,
         gpio_o                => gpio_o,
         gpio_i                => gpio_i,
+        uart1_txd_o           => uart1_txd_o,
+        uart1_rxd_i           => uart1_rxd_i,
+        uart1_rts_o           => uart1_rts_o,
+        uart1_cts_i           => uart1_cts_i,
+        rs422_tx_en_o         => rs422_tx_en_o,
+        spi_clk_o             => spi_clk_o,
+        spi_dat_o             => spi_dat_o,
+        spi_dat_i             => spi_dat_i,
+        spi_csn_o             => spi_csn_o,
+        twi_sda_o             => twi_sda_o,
+        twi_sda_i             => twi_sda_i,
+        twi_scl_o             => twi_scl_o,
+        twi_scl_i             => twi_scl_i,
+        pwm_o                 => pwm_o,
+        wdt_rstn_o            => wdt_rstn_o,
+        can_rx_i              => can_rx_i,
+        can_rx_sync_o         => can_rx_sync_s,
         irq_mei_i             => irq_mei_i
       );
   end generate gen_cpu_ft;
@@ -606,21 +1491,23 @@ begin
   gen_cpu_open : if not G_ENABLE_FT generate
     u_single_cpu : entity work.neorv32_single_wrapper
       generic map (
-        CLOCK_FREQUENCY    => G_CLOCK_FREQUENCY,
-        G_BOOT_MODE_SELECT => G_BOOT_MODE_SELECT,
-        IMEM_EN            => false,
-        IMEM_SIZE          => G_IMEM_SIZE,
-        DMEM_EN            => false,
-        DMEM_SIZE          => G_DMEM_SIZE,
-        RISCV_ISA_C        => G_RISCV_ISA_C,
-        RISCV_ISA_M        => G_RISCV_ISA_M,
-        RISCV_ISA_Zicntr   => G_RISCV_ISA_Zicntr,
-        RISCV_ISA_Zfinx    => G_RISCV_ISA_Zfinx,
-        RISCV_ISA_Zba      => G_RISCV_ISA_Zba,
-        RISCV_ISA_Zbb      => G_RISCV_ISA_Zbb,
-        RISCV_ISA_Zbs      => G_RISCV_ISA_Zbs,
-        G_LOCKSTEP_DELAY   => G_LOCKSTEP_DELAY,
-        G_ROLLBACK_CYCLES  => G_ROLLBACK_CYCLES
+        CLOCK_FREQUENCY        => G_CLOCK_FREQUENCY,
+        G_BOOT_MODE_SELECT     => G_BOOT_MODE_SELECT,
+        IMEM_EN                => false,
+        IMEM_SIZE              => G_IMEM_SIZE,
+        DMEM_EN                => false,
+        DMEM_SIZE              => G_DMEM_SIZE,
+        RISCV_ISA_C            => G_RISCV_ISA_C,
+        RISCV_ISA_M            => G_RISCV_ISA_M,
+        RISCV_ISA_Zicntr       => G_RISCV_ISA_Zicntr,
+        RISCV_ISA_Zfinx        => G_RISCV_ISA_Zfinx,
+        RISCV_ISA_Zba          => G_RISCV_ISA_Zba,
+        RISCV_ISA_Zbb          => G_RISCV_ISA_Zbb,
+        RISCV_ISA_Zbs          => G_RISCV_ISA_Zbs,
+        G_ENABLE_EXT_PERIPH    => G_ENABLE_EXT_PERIPH,
+        G_RS422_TX_HOLD_CYCLES => G_RS422_TX_HOLD_CYCLES,
+        G_LOCKSTEP_DELAY       => G_LOCKSTEP_DELAY,
+        G_ROLLBACK_CYCLES      => G_ROLLBACK_CYCLES
       )
       port map (
         clk_i                 => clk_i,
@@ -647,8 +1534,27 @@ begin
         xbus_err_i            => cpu_xbus_err,
         uart0_txd_o           => uart0_txd_o,
         uart0_rxd_i           => uart0_rxd_i,
+        uart0_rts_o           => uart0_rts_o,
+        uart0_cts_i           => uart0_cts_i,
         gpio_o                => gpio_o,
         gpio_i                => gpio_i,
+        uart1_txd_o           => uart1_txd_o,
+        uart1_rxd_i           => uart1_rxd_i,
+        uart1_rts_o           => uart1_rts_o,
+        uart1_cts_i           => uart1_cts_i,
+        rs422_tx_en_o         => rs422_tx_en_o,
+        spi_clk_o             => spi_clk_o,
+        spi_dat_o             => spi_dat_o,
+        spi_dat_i             => spi_dat_i,
+        spi_csn_o             => spi_csn_o,
+        twi_sda_o             => twi_sda_o,
+        twi_sda_i             => twi_sda_i,
+        twi_scl_o             => twi_scl_o,
+        twi_scl_i             => twi_scl_i,
+        pwm_o                 => pwm_o,
+        wdt_rstn_o            => wdt_rstn_o,
+        can_rx_i              => can_rx_i,
+        can_rx_sync_o         => can_rx_sync_s,
         irq_mei_i             => irq_mei_i
       );
   end generate gen_cpu_open;
@@ -656,7 +1562,9 @@ begin
   -- ---------------------------------------------------------------------------
   -- 3. Cheby-Generated AXI4-Lite Supervisor CSR Block + G_HOLD_CPU_ON_BOOT Latch
   -- ---------------------------------------------------------------------------
-  scrub_active <= imem_scrub_active or dmem_scrub_active;
+  scrub_active     <= imem_scrub_active or dmem_scrub_active;
+  cuc_subsec_eff_s <= cuc_subsec_snap_r when cuc_snap_valid_r = '1' else std_logic_vector(cuc_subsec_u);
+  sem_raw_eff_s    <= sem_status_i when (G_ENABLE_FT and G_ENABLE_SEM_HOOK) else (others => '0');
 
   u_rvft_supervisor : entity work.rvft_supervisor
     port map (
@@ -669,11 +1577,11 @@ begin
       ctrl_auto_rollback_en_o        => ctrl_auto_rollback,
       ctrl_cpu_hold_reset_o          => ctrl_cpu_hold_reset,
       ctrl_clear_counters_o          => ctrl_clear_cnts,
-      status_dcls_mismatch_latched_i => dcls_mismatch_latched,
-      status_ecc_ue_latched_i        => ecc_ue_latched,
+      status_dcls_mismatch_latched_i => eff_dcls_latch_s,
+      status_ecc_ue_latched_i        => eff_ue_latch_s,
       status_scrub_active_i          => scrub_active,
       status_cpu_in_reset_i          => status_cpu_in_reset,
-      status_boot_cause_i            => boot_cause_r,
+      status_boot_cause_i            => eff_boot_cause_s,
       dcls_err_cnt_i                 => std_logic_vector(dcls_err_cnt_u),
       ecc_ce_cnt_i                   => std_logic_vector(ecc_ce_cnt_u),
       ecc_ue_cnt_i                   => std_logic_vector(ecc_ue_cnt_u),
@@ -683,23 +1591,453 @@ begin
       fault_inj_magic_key_o          => fault_inj_magic_key,
       fault_inj_wr_o                 => fault_inj_wr,
       mission_chkpt_0_o              => mission_chkpt_0_s,
-      mission_chkpt_1_o              => mission_chkpt_1_s
+      mission_chkpt_1_o              => mission_chkpt_1_s,
+      pps_timestamp_i                => pps_timestamp_r,
+      pps_count_i                    => std_logic_vector(pps_count_u),
+      soc_caps_ft_en_i               => C_CAPS_FT,
+      soc_caps_ext_periph_en_i       => C_CAPS_EXT,
+      soc_caps_spfi_links_i          => C_CAPS_SPFI_LNK,
+      soc_caps_can_en_i              => C_CAPS_CAN,
+      soc_caps_dma_en_i              => C_CAPS_DMA,
+      soc_caps_eth_en_i              => C_CAPS_ETH,
+      soc_caps_crypto_en_i           => C_CAPS_CRYPTO,
+      soc_caps_crypto_sha256_i       => C_CAPS_SHA256,
+      soc_caps_crypto_aes_gcm_i      => C_CAPS_AES_GCM,
+      soc_caps_crypto_ascon_i        => C_CAPS_ASCON,
+      soc_caps_tier_class_i          => C_CAPS_TIER,
+      soc_caps_tmr_en_i              => C_CAPS_TMR,
+      soc_caps_sem_en_i              => C_CAPS_SEM,
+      soc_caps_cptp_en_i             => C_CAPS_CPTP,
+      soc_caps_vendor_id_i           => x"BC",
+      imem_ce_cnt_i                  => std_logic_vector(imem_ce_cnt_u),
+      imem_ue_cnt_i                  => std_logic_vector(imem_ue_cnt_u),
+      dmem_ce_cnt_i                  => std_logic_vector(dmem_ce_cnt_u),
+      dmem_ue_cnt_i                  => std_logic_vector(dmem_ue_cnt_u),
+      bus_parity_err_cnt_i           => std_logic_vector(bus_par_cnt_u),
+      bus_timeout_cnt_i              => std_logic_vector(bus_to_cnt_u),
+      bus_fail_addr_i                => bus_fail_addr_s,
+      bus_fail_info_i                => bus_fail_info_s,
+      dma_err_cnt_i                  => std_logic_vector(dma_err_cnt_u),
+      crypto_fault_cnt_i             => std_logic_vector(crypto_flt_cnt_u),
+      recovery_cnt_i                 => tmr_recovery_cnt_s,
+      wdt_ctrl_en_o                  => wdt_ctrl_en_s,
+      wdt_ctrl_warm_rst_en_o         => wdt_ctrl_wrst_en_s,
+      wdt_ctrl_win_min_o             => wdt_ctrl_win_min_s,
+      wdt_ctrl_win_max_o             => wdt_ctrl_win_max_s,
+      wdt_ctrl_kick_o                => wdt_ctrl_kick_s,
+      wdt_status_active_i            => wdt_st_active_s,
+      wdt_status_early_kick_fault_i  => wdt_st_early_s,
+      wdt_status_late_timeout_fault_i => wdt_st_late_s,
+      wdt_status_warm_rst_latched_i  => wdt_st_wrst_s,
+      wdt_status_cnt_snap_i          => wdt_st_cnt_s,
+      can_fifo_par_err_cnt_i         => std_logic_vector(can_fifo_par_cnt_u),
+      fdir_ctrl_en_o                 => fdir_ctrl_en_s,
+      fdir_ctrl_clr_safe_mode_o      => fdir_clr_safe_s,
+      fdir_ctrl_threshold_n_o        => fdir_thresh_n_s,
+      fdir_ctrl_window_div16_o       => fdir_win_div16_s,
+      fdir_status_safe_mode_i        => fdir_safe_mode_s,
+      fdir_status_cause_dcls_i       => fdir_cause_dcls_s,
+      fdir_status_cause_wdt_i        => fdir_cause_wdt_s,
+      fdir_status_cause_ecc_ue_i     => fdir_cause_ecc_s,
+      fdir_status_cause_bus_par_i    => fdir_cause_bus_s,
+      fdir_status_win_fault_cnt_i    => fdir_win_cnt_s,
+      fdir_status_escalation_cnt_i   => fdir_esc_cnt_s,
+      clk_mon_status_clk_fail_alert_i   => clk_mon_alert_s,
+      clk_mon_status_sys_clk_stall_i    => clk_mon_sys_stl_s,
+      clk_mon_status_wdt_clk_stall_i    => clk_mon_wdt_stl_s,
+      clk_mon_status_freq_drift_fault_i => clk_mon_drift_s,
+      clk_mon_status_ratio_meas_i       => clk_mon_ratio_m_s,
+      clk_mon_status_ratio_exp_i        => clk_mon_ratio_e_s,
+      cuc_ctrl_en_o                  => cuc_ctrl_en_s,
+      cuc_ctrl_load_strobe_o         => cuc_ctrl_load_s,
+      cuc_ctrl_sync_on_pps_o         => cuc_ctrl_sync_pps_s,
+      cuc_ctrl_sync_on_spw_tc_o      => cuc_ctrl_sync_spw_s,
+      cuc_sec_i                      => std_logic_vector(cuc_sec_u),
+      cuc_sec_rd_o                   => cuc_sec_rd_s,
+      cuc_subsec_i                   => cuc_subsec_eff_s,
+      cuc_load_sec_o                 => cuc_load_sec_s,
+      cuc_load_subsec_o              => cuc_load_subsec_s,
+      cuc_pps_snap_sec_i             => cuc_pps_snap_sec_r,
+      cuc_pps_snap_subsec_i          => cuc_pps_snap_sub_r,
+      sem_status_sem_hook_en_i       => C_CAPS_SEM,
+      sem_status_sem_uncorr_latched_i => sem_uncorr_latch_r,
+      sem_status_sem_raw_status_i    => sem_raw_eff_s,
+      sem_status_sem_uncorr_cnt_i    => std_logic_vector(sem_uncorr_cnt_u)
     );
 
+  -- 2-FF synchronized 1-PPS & SpaceWire Time-Code capture + Hardware 64-bit CCSDS CUC (PFC 40) Time
+  p_pps_capture : process(clk_i)
+    variable v_pps_rise    : boolean;
+    variable v_spw_tc_rise : boolean;
+    variable v_cuc_sum     : unsigned(32 downto 0);
+  begin
+    if rising_edge(clk_i) then
+      if rst_n_i = '0' then
+        pps_sync1_r        <= '0';
+        pps_sync2_r        <= '0';
+        pps_prev_r         <= '0';
+        spw_tc_sync1_r     <= '0';
+        spw_tc_sync2_r     <= '0';
+        spw_tc_prev_r      <= '0';
+        sys_tick_u         <= (others => '0');
+        pps_timestamp_r    <= (others => '0');
+        pps_count_u        <= (others => '0');
+        cuc_sec_u          <= (others => '0');
+        cuc_subsec_u       <= (others => '0');
+        cuc_subsec_snap_r  <= (others => '0');
+        cuc_snap_valid_r   <= '0';
+        cuc_pps_snap_sec_r <= (others => '0');
+        cuc_pps_snap_sub_r <= (others => '0');
+      else
+        pps_sync1_r    <= pps_i;
+        pps_sync2_r    <= pps_sync1_r;
+        pps_prev_r     <= pps_sync2_r;
+        spw_tc_sync1_r <= spw_tc_tick_i;
+        spw_tc_sync2_r <= spw_tc_sync1_r;
+        spw_tc_prev_r  <= spw_tc_sync2_r;
+
+        v_pps_rise    := (pps_sync2_r = '1' and pps_prev_r = '0');
+        v_spw_tc_rise := (spw_tc_sync2_r = '1' and spw_tc_prev_r = '0');
+
+        sys_tick_u <= sys_tick_u + 1;
+        if v_pps_rise then
+          pps_timestamp_r <= std_logic_vector(sys_tick_u);
+          pps_count_u     <= pps_count_u + 1;
+        end if;
+
+        -- Coherent 64-bit CUC read latch (reading cuc_sec captures cuc_subsec atomically)
+        if cuc_sec_rd_s = '1' then
+          cuc_subsec_snap_r <= std_logic_vector(cuc_subsec_u);
+          cuc_snap_valid_r  <= '1';
+        end if;
+
+        -- CUC time update: software atomic load > PPS/SpW-TC discipline > free-run increment
+        if cuc_ctrl_load_s = '1' then
+          cuc_sec_u        <= unsigned(cuc_load_sec_s);
+          cuc_subsec_u     <= unsigned(cuc_load_subsec_s);
+          cuc_snap_valid_r <= '0';
+        elsif (v_pps_rise and cuc_ctrl_sync_pps_s = '1') or
+              (v_spw_tc_rise and cuc_ctrl_sync_spw_s = '1') then
+          cuc_pps_snap_sec_r <= std_logic_vector(cuc_sec_u);
+          cuc_pps_snap_sub_r <= std_logic_vector(cuc_subsec_u);
+          -- Discipline fractional phase cleanly to 0 on external 1-PPS / SpW time-code edge
+          if cuc_subsec_u(31) = '1' then
+            cuc_sec_u <= cuc_sec_u + 1;
+          end if;
+          cuc_subsec_u <= (others => '0');
+        elsif cuc_ctrl_en_s = '1' then
+          v_cuc_sum    := ('0' & cuc_subsec_u) + ('0' & C_CUC_SUBSEC_INC);
+          cuc_subsec_u <= v_cuc_sum(31 downto 0);
+          if v_cuc_sum(32) = '1' then
+            cuc_sec_u <= cuc_sec_u + 1;
+          end if;
+        end if;
+      end if;
+    end if;
+  end process p_pps_capture;
+
   -- Latch most recent CPU reset cause: '0' on cold rst_n_i or RMAP cpu_hold_reset,
-  -- '1' on autonomous DCLS warm-reset recovery (preserved across clear_counters).
+  -- '1' on autonomous DCLS/WDT warm-reset recovery (preserved across clear_counters).
   p_boot_cause : process(clk_i)
   begin
     if rising_edge(clk_i) then
       if rst_n_i = '0' then
         boot_cause_r <= '0';
-      elsif eff_cpu_hold_reset = '1' then
+      elsif boot_hold_override_r = '1' or ctrl_cpu_hold_reset = '1' then
         boot_cause_r <= '0';
-      elsif dcls_rollback = '1' then
+      elsif dcls_rollback = '1' or wdt_warm_rst_s = '1' then
         boot_cause_r <= '1';
       end if;
     end if;
   end process p_boot_cause;
+
+  boot_cause_we_s <= '1' when (boot_hold_override_r = '1' or ctrl_cpu_hold_reset = '1' or
+                               dcls_rollback = '1' or wdt_warm_rst_s = '1') else '0';
+  boot_cause_next_s <= "0" when (boot_hold_override_r = '1' or ctrl_cpu_hold_reset = '1') else "1";
+
+  rec_inc_pulse_s <= '1' when ((dcls_rollback = '1' and dcls_rb_prev_r = '0') or
+                               (wdt_warm_rst_s = '1' and wdt_warm_rst_prev_r = '0')) else '0';
+  rec_we_s        <= ctrl_clear_cnts or rec_inc_pulse_s;
+  rec_next_val_s  <= (others => '0') when ctrl_clear_cnts = '1' else
+                     std_logic_vector(unsigned(tmr_recovery_cnt_s) + 1)
+                       when tmr_recovery_cnt_s /= x"FFFFFFFF" else
+                     x"FFFFFFFF";
+
+  sup_wr_b_done_s <= '1' when (sup_axil_o.bvalid = '1' and sup_axil_i.bready = '1') else '0';
+  scrub_ctrl_we_s <= '1' when (sup_wr_b_done_s = '1' and sup_wr_addr_r = "000000") else '0';
+  chkpt0_we_s     <= '1' when (sup_wr_b_done_s = '1' and sup_wr_addr_r = "000111") else '0';
+  chkpt1_we_s     <= '1' when (sup_wr_b_done_s = '1' and sup_wr_addr_r = "001000") else '0';
+
+  fault_latch_we_s   <= ctrl_clear_cnts or dcls_mismatch_pulse or imem_ue_pulse or dmem_ue_pulse;
+  fault_latch_next_s <= "00" when ctrl_clear_cnts = '1' else
+                        (eff_ue_latch_s or imem_ue_pulse or dmem_ue_pulse) &
+                        (eff_dcls_latch_s or dcls_mismatch_pulse);
+
+  -- ---------------------------------------------------------------------------
+  -- 3b. Baseline FT Hardening (G_ENABLE_FT=true):
+  --     * AXI4-Lite Odd Byte-Parity & Bus-Timeout Integrity Guard (AHBSTAT-style)
+  --     * Vendor-Configurable TMR Critical Supervisor CSRs (G_ENABLE_TMR_CSRS)
+  --     * Dual-Clock Independent Windowed Watchdog + Clock Loss/Drift Monitor
+  --     * Sliding-Window Hardware FDIR Escalation Ladder (rvft_fdir_escalator)
+  -- ---------------------------------------------------------------------------
+  gen_ft_baseline : if G_ENABLE_FT generate
+    signal scrub_ctrl_in_s   : std_logic_vector(2 downto 0);
+    signal dcls_rb_rise_p_s  : std_logic;
+    signal wdt_rst_rise_p_s  : std_logic;
+    signal ecc_ue_any_p_s    : std_logic;
+  begin
+    u_axil_guard : component axil_integrity_guard
+      generic map (
+        G_TIMEOUT_CYCLES => G_BUS_TIMEOUT_CYCLES
+      )
+      port map (
+        clk_i              => clk_i,
+        rst_n_i            => rst_n_i,
+        clear_err_i        => ctrl_clear_cnts,
+        parity_inj_i       => bus_parity_inj_i,
+        s_axil_i           => sys_axil_i,
+        s_axil_o           => sys_axil_o,
+        m_axil_o           => guarded_axil_i,
+        m_axil_i           => guarded_axil_o,
+        parity_err_pulse_o => bus_parity_err_p,
+        timeout_pulse_o    => bus_timeout_p,
+        fail_addr_o        => bus_fail_addr_s,
+        fail_info_o        => bus_fail_info_s,
+        fsm_seu_err_o      => bus_guard_seu_err
+      );
+
+    scrub_ctrl_in_s <= ctrl_auto_rollback & ctrl_scrub_en & ctrl_dcls_en;
+
+    -- Optional RTL TMR CSR voters (disable for Microchip RTG4 hardware STMR / Synplify-TMR)
+    gen_tmr_csrs : if G_ENABLE_TMR_CSRS generate
+      signal tmr_d0, tmr_d1, tmr_d2, tmr_d3, tmr_d4, tmr_d5 : std_logic;
+    begin
+      u_tmr_boot_cause : component rvft_tmr_reg
+        generic map (G_WIDTH => 1)
+        port map (
+          clk_i            => clk_i,
+          rst_n_i          => rst_n_i,
+          reset_val_i      => "0",
+          we_i             => boot_cause_we_s,
+          d_i              => boot_cause_next_s,
+          seu_inj_en_i     => tmr_seu_inj_i,
+          seu_inj_mask_i   => "1",
+          q_o              => tmr_boot_cause_s,
+          disagree_pulse_o => tmr_d0
+        );
+
+      u_tmr_recovery_cnt : component rvft_tmr_reg
+        generic map (G_WIDTH => 32)
+        port map (
+          clk_i            => clk_i,
+          rst_n_i          => rst_n_i,
+          reset_val_i      => (others => '0'),
+          we_i             => rec_we_s,
+          d_i              => rec_next_val_s,
+          seu_inj_en_i     => tmr_seu_inj_i,
+          seu_inj_mask_i   => x"00000001",
+          q_o              => tmr_recovery_cnt_s,
+          disagree_pulse_o => tmr_d1
+        );
+
+      u_tmr_chkpt0 : component rvft_tmr_reg
+        generic map (G_WIDTH => 32)
+        port map (
+          clk_i            => clk_i,
+          rst_n_i          => rst_n_i,
+          reset_val_i      => (others => '0'),
+          we_i             => chkpt0_we_s,
+          d_i              => mission_chkpt_0_s,
+          seu_inj_en_i     => tmr_seu_inj_i,
+          seu_inj_mask_i   => x"00000001",
+          q_o              => tmr_chkpt0_s,
+          disagree_pulse_o => tmr_d2
+        );
+
+      u_tmr_chkpt1 : component rvft_tmr_reg
+        generic map (G_WIDTH => 32)
+        port map (
+          clk_i            => clk_i,
+          rst_n_i          => rst_n_i,
+          reset_val_i      => (others => '0'),
+          we_i             => chkpt1_we_s,
+          d_i              => mission_chkpt_1_s,
+          seu_inj_en_i     => tmr_seu_inj_i,
+          seu_inj_mask_i   => x"00000001",
+          q_o              => tmr_chkpt1_s,
+          disagree_pulse_o => tmr_d3
+        );
+
+      u_tmr_scrub_ctrl : component rvft_tmr_reg
+        generic map (G_WIDTH => 3)
+        port map (
+          clk_i            => clk_i,
+          rst_n_i          => rst_n_i,
+          reset_val_i      => "111",
+          we_i             => scrub_ctrl_we_s,
+          d_i              => scrub_ctrl_in_s,
+          seu_inj_en_i     => tmr_seu_inj_i,
+          seu_inj_mask_i   => "001",
+          q_o              => tmr_scrub_ctrl_s,
+          disagree_pulse_o => tmr_d4
+        );
+
+      u_tmr_fault_latch : component rvft_tmr_reg
+        generic map (G_WIDTH => 2)
+        port map (
+          clk_i            => clk_i,
+          rst_n_i          => rst_n_i,
+          reset_val_i      => "00",
+          we_i             => fault_latch_we_s,
+          d_i              => fault_latch_next_s,
+          seu_inj_en_i     => tmr_seu_inj_i,
+          seu_inj_mask_i   => "01",
+          q_o              => tmr_fault_latch_s,
+          disagree_pulse_o => tmr_d5
+        );
+
+      tmr_disagree_s <= tmr_d0 or tmr_d1 or tmr_d2 or tmr_d3 or tmr_d4 or tmr_d5 or fdir_tmr_dis_s;
+    end generate gen_tmr_csrs;
+
+    gen_plain_csrs : if not G_ENABLE_TMR_CSRS generate
+      signal plain_rec_cnt_r : std_logic_vector(31 downto 0) := (others => '0');
+    begin
+      p_plain_rec_cnt : process(clk_i)
+      begin
+        if rising_edge(clk_i) then
+          if rst_n_i = '0' then
+            plain_rec_cnt_r <= (others => '0');
+          elsif rec_we_s = '1' then
+            plain_rec_cnt_r <= rec_next_val_s;
+          end if;
+        end if;
+      end process p_plain_rec_cnt;
+
+      tmr_boot_cause_s   <= (0 => boot_cause_r);
+      tmr_recovery_cnt_s <= plain_rec_cnt_r;
+      tmr_chkpt0_s       <= mission_chkpt_0_s;
+      tmr_chkpt1_s       <= mission_chkpt_1_s;
+      tmr_scrub_ctrl_s   <= scrub_ctrl_in_s;
+      tmr_fault_latch_s  <= ecc_ue_latched & dcls_mismatch_latched;
+      tmr_disagree_s     <= '0';
+    end generate gen_plain_csrs;
+
+    eff_boot_cause_s <= tmr_boot_cause_s(0);
+    eff_dcls_en_s    <= tmr_scrub_ctrl_s(0);
+    eff_scrub_en_s   <= tmr_scrub_ctrl_s(1);
+    eff_auto_rb_s    <= tmr_scrub_ctrl_s(2);
+    eff_dcls_latch_s <= tmr_fault_latch_s(0);
+    eff_ue_latch_s   <= tmr_fault_latch_s(1);
+
+    u_window_wdt : component rvft_window_wdt
+      generic map (
+        G_USE_EXT_WDT_CLK  => G_USE_EXT_WDT_CLK,
+        G_RST_PULSE_CYCLES => G_ROLLBACK_CYCLES,
+        G_CLK_RATIO_EXP    => G_WDT_CLK_RATIO_EXP
+      )
+      port map (
+        clk_i              => clk_i,
+        rst_n_i            => rst_n_i,
+        clk_wdt_i          => clk_wdt_i,
+        en_i               => wdt_ctrl_en_s,
+        warm_rst_en_i      => wdt_ctrl_wrst_en_s,
+        win_min_i          => wdt_ctrl_win_min_s,
+        win_max_i          => wdt_ctrl_win_max_s,
+        kick_pulse_i       => wdt_ctrl_kick_s,
+        clear_faults_i     => ctrl_clear_cnts,
+        active_o           => wdt_st_active_s,
+        early_fault_o      => wdt_st_early_s,
+        late_fault_o       => wdt_st_late_s,
+        warm_rst_latched_o => wdt_st_wrst_s,
+        cnt_snap_o         => wdt_st_cnt_s,
+        wdt_warm_rst_o     => wdt_warm_rst_s,
+        wdt_alert_o        => wdt_alert_o,
+        clk_fail_alert_o   => clk_mon_alert_s,
+        sys_clk_stall_o    => clk_mon_sys_stl_s,
+        wdt_clk_stall_o    => clk_mon_wdt_stl_s,
+        freq_drift_fault_o => clk_mon_drift_s,
+        ratio_meas_o       => clk_mon_ratio_m_s,
+        ratio_exp_o        => clk_mon_ratio_e_s
+      );
+
+    dcls_rb_rise_p_s <= '1' when (dcls_rollback = '1' and dcls_rb_prev_r = '0') else '0';
+    wdt_rst_rise_p_s <= '1' when (wdt_warm_rst_s = '1' and wdt_warm_rst_prev_r = '0') else '0';
+    ecc_ue_any_p_s   <= imem_ue_pulse or dmem_ue_pulse;
+
+    u_fdir_escalator : component rvft_fdir_escalator
+      generic map (
+        G_ENABLE_TMR_CSRS => G_ENABLE_TMR_CSRS
+      )
+      port map (
+        clk_i             => clk_i,
+        rst_n_i           => rst_n_i,
+        en_i              => fdir_ctrl_en_s,
+        clr_safe_mode_i   => fdir_clr_safe_s,
+        clear_counters_i  => ctrl_clear_cnts,
+        threshold_n_i     => fdir_thresh_n_s,
+        window_div16_i    => fdir_win_div16_s,
+        dcls_rollback_p_i => dcls_rb_rise_p_s,
+        wdt_rst_p_i       => wdt_rst_rise_p_s,
+        ecc_ue_p_i        => ecc_ue_any_p_s,
+        bus_par_err_p_i   => bus_parity_err_p,
+        tmr_seu_inj_i     => tmr_seu_inj_i,
+        safe_mode_o       => fdir_safe_mode_s,
+        cause_dcls_o      => fdir_cause_dcls_s,
+        cause_wdt_o       => fdir_cause_wdt_s,
+        cause_ecc_ue_o    => fdir_cause_ecc_s,
+        cause_bus_par_o   => fdir_cause_bus_s,
+        win_fault_cnt_o   => fdir_win_cnt_s,
+        escalation_cnt_o  => fdir_esc_cnt_s,
+        tmr_disagree_o    => fdir_tmr_dis_s
+      );
+  end generate gen_ft_baseline;
+
+  gen_no_ft_baseline : if not G_ENABLE_FT generate
+    guarded_axil_i     <= sys_axil_i;
+    sys_axil_o         <= guarded_axil_o;
+    bus_parity_err_p   <= '0';
+    bus_timeout_p      <= '0';
+    bus_fail_addr_s    <= (others => '0');
+    bus_fail_info_s    <= (others => '0');
+    bus_guard_seu_err  <= '0';
+
+    tmr_boot_cause_s   <= (0 => boot_cause_r);
+    tmr_recovery_cnt_s <= (others => '0');
+    tmr_chkpt0_s       <= mission_chkpt_0_s;
+    tmr_chkpt1_s       <= mission_chkpt_1_s;
+    tmr_scrub_ctrl_s   <= ctrl_auto_rollback & ctrl_scrub_en & ctrl_dcls_en;
+    tmr_fault_latch_s  <= ecc_ue_latched & dcls_mismatch_latched;
+    tmr_disagree_s     <= '0';
+
+    eff_boot_cause_s   <= boot_cause_r;
+    eff_dcls_en_s      <= ctrl_dcls_en;
+    eff_scrub_en_s     <= ctrl_scrub_en;
+    eff_auto_rb_s      <= ctrl_auto_rollback;
+    eff_dcls_latch_s   <= dcls_mismatch_latched;
+    eff_ue_latch_s     <= ecc_ue_latched;
+
+    wdt_st_active_s    <= '0';
+    wdt_st_early_s     <= '0';
+    wdt_st_late_s      <= '0';
+    wdt_st_wrst_s      <= '0';
+    wdt_st_cnt_s       <= (others => '0');
+    wdt_warm_rst_s     <= '0';
+    wdt_alert_o        <= '0';
+    clk_mon_alert_s    <= '0';
+    clk_mon_sys_stl_s  <= '0';
+    clk_mon_wdt_stl_s  <= '0';
+    clk_mon_drift_s    <= '0';
+    clk_mon_ratio_m_s  <= (others => '0');
+    clk_mon_ratio_e_s  <= (others => '0');
+    fdir_safe_mode_s   <= '0';
+    fdir_cause_dcls_s  <= '0';
+    fdir_cause_wdt_s   <= '0';
+    fdir_cause_ecc_s   <= '0';
+    fdir_cause_bus_s   <= '0';
+    fdir_win_cnt_s     <= (others => '0');
+    fdir_esc_cnt_s     <= (others => '0');
+    fdir_tmr_dis_s     <= '0';
+  end generate gen_no_ft_baseline;
 
   -- Key-protected 1-cycle hardware fault-injection dispatcher (requires magic_key == 0xDEAD)
   p_fault_inj_dispatch : process(clk_i)
@@ -764,11 +2102,15 @@ begin
         else
           boot_hold_override_r <= '0';
         end if;
-        sup_wr_ctrl_r <= '0';
-        sup_rd_ctrl_r <= '0';
+        sup_wr_ctrl_r   <= '0';
+        sup_rd_ctrl_r   <= '0';
+        sup_wr_addr_r   <= (others => '0');
+        sup_rd_addr_r   <= (others => '0');
+        sup_rd_active_r <= '0';
       else
-        -- Track writes to CTRL (offset 0x00) to release G_HOLD_CPU_ON_BOOT override cleanly
+        -- Track writes to supervisor registers (0x00 CTRL releases boot-hold; 0x00/0x1C/0x20 feed TMR)
         if sup_axil_i.awvalid = '1' and sup_axil_o.awready = '1' then
+          sup_wr_addr_r <= sup_axil_i.awaddr(7 downto 2);
           if sup_axil_i.awaddr(7 downto 2) = "000000" then
             sup_wr_ctrl_r <= '1';
           else
@@ -783,25 +2125,36 @@ begin
           sup_wr_ctrl_r <= '0';
         end if;
 
-        -- Track reads of CTRL (offset 0x00) so bit 3 reflects active boot-hold override
+        -- Track reads of CTRL (0x00) and TMR checkpoints (0x1C, 0x20)
         if sup_axil_i.arvalid = '1' and sup_axil_o.arready = '1' then
+          sup_rd_addr_r   <= sup_axil_i.araddr(7 downto 2);
+          sup_rd_active_r <= '1';
           if sup_axil_i.araddr(7 downto 2) = "000000" then
             sup_rd_ctrl_r <= '1';
           else
             sup_rd_ctrl_r <= '0';
           end if;
         elsif sup_axil_o.rvalid = '1' and sup_axil_i.rready = '1' then
-          sup_rd_ctrl_r <= '0';
+          sup_rd_ctrl_r   <= '0';
+          sup_rd_active_r <= '0';
         end if;
       end if;
     end if;
   end process p_boot_hold_override;
 
-  p_sup_rdata_override : process(sup_axil_o, sup_rd_ctrl_r, boot_hold_override_r)
+  p_sup_rdata_override : process(sup_axil_o, sup_rd_ctrl_r, sup_rd_active_r, sup_rd_addr_r,
+                                 boot_hold_override_r, tmr_scrub_ctrl_s, tmr_chkpt0_s, tmr_chkpt1_s)
   begin
     sup_axil_o_eff <= sup_axil_o;
     if sup_rd_ctrl_r = '1' then
+      if G_ENABLE_FT and G_ENABLE_TMR_CSRS then
+        sup_axil_o_eff.rdata(2 downto 0) <= tmr_scrub_ctrl_s;
+      end if;
       sup_axil_o_eff.rdata(3) <= sup_axil_o.rdata(3) or boot_hold_override_r;
+    elsif G_ENABLE_FT and G_ENABLE_TMR_CSRS and sup_rd_active_r = '1' and sup_rd_addr_r = "000111" then
+      sup_axil_o_eff.rdata <= tmr_chkpt0_s;
+    elsif G_ENABLE_FT and G_ENABLE_TMR_CSRS and sup_rd_active_r = '1' and sup_rd_addr_r = "001000" then
+      sup_axil_o_eff.rdata <= tmr_chkpt1_s;
     end if;
   end process p_sup_rdata_override;
 
@@ -820,7 +2173,7 @@ begin
       port map (
         clk_i                => clk_i,
         rst_n_i              => rst_n_i,
-        scrub_en_i           => ctrl_scrub_en,
+        scrub_en_i           => eff_scrub_en_s,
         scrub_active_o       => imem_scrub_active,
         ecc_ce_pulse_o       => imem_ce_pulse,
         ecc_ue_pulse_o       => imem_ue_pulse,
@@ -849,7 +2202,7 @@ begin
       port map (
         clk_i                => clk_i,
         rst_n_i              => rst_n_i,
-        scrub_en_i           => ctrl_scrub_en,
+        scrub_en_i           => eff_scrub_en_s,
         scrub_active_o       => dmem_scrub_active,
         ecc_ce_pulse_o       => dmem_ce_pulse,
         ecc_ue_pulse_o       => dmem_ue_pulse,
@@ -926,15 +2279,50 @@ begin
         dcls_err_cnt_u        <= (others => '0');
         ecc_ce_cnt_u          <= (others => '0');
         ecc_ue_cnt_u          <= (others => '0');
+        imem_ce_cnt_u         <= (others => '0');
+        imem_ue_cnt_u         <= (others => '0');
+        dmem_ce_cnt_u         <= (others => '0');
+        dmem_ue_cnt_u         <= (others => '0');
+        bus_par_cnt_u         <= (others => '0');
+        bus_to_cnt_u          <= (others => '0');
+        dma_err_cnt_u         <= (others => '0');
+        crypto_flt_cnt_u      <= (others => '0');
+        can_fifo_par_cnt_u    <= (others => '0');
+        sem_uncorr_s1_r       <= '0';
+        sem_uncorr_s2_r       <= '0';
+        sem_uncorr_prev_r     <= '0';
+        sem_uncorr_latch_r    <= '0';
+        sem_uncorr_cnt_u      <= (others => '0');
         fault_pc_reg          <= (others => '0');
+        dcls_rb_prev_r        <= '0';
+        wdt_warm_rst_prev_r   <= '0';
       elsif ctrl_clear_cnts = '1' then
         dcls_mismatch_latched <= '0';
         ecc_ue_latched        <= '0';
         dcls_err_cnt_u        <= (others => '0');
         ecc_ce_cnt_u          <= (others => '0');
         ecc_ue_cnt_u          <= (others => '0');
+        imem_ce_cnt_u         <= (others => '0');
+        imem_ue_cnt_u         <= (others => '0');
+        dmem_ce_cnt_u         <= (others => '0');
+        dmem_ue_cnt_u         <= (others => '0');
+        bus_par_cnt_u         <= (others => '0');
+        bus_to_cnt_u          <= (others => '0');
+        dma_err_cnt_u         <= (others => '0');
+        crypto_flt_cnt_u      <= (others => '0');
+        can_fifo_par_cnt_u    <= (others => '0');
+        sem_uncorr_latch_r    <= '0';
+        sem_uncorr_cnt_u      <= (others => '0');
         fault_pc_reg          <= (others => '0');
+        dcls_rb_prev_r        <= dcls_rollback;
+        wdt_warm_rst_prev_r   <= wdt_warm_rst_s;
       else
+        dcls_rb_prev_r      <= dcls_rollback;
+        wdt_warm_rst_prev_r <= wdt_warm_rst_s;
+        sem_uncorr_s1_r     <= sem_uncorr_i;
+        sem_uncorr_s2_r     <= sem_uncorr_s1_r;
+        sem_uncorr_prev_r   <= sem_uncorr_s2_r;
+
         if dcls_mismatch_pulse = '1' then
           dcls_mismatch_latched <= '1';
           fault_pc_reg          <= dcls_fault_pc;
@@ -946,9 +2334,15 @@ begin
         v_ce_inc := "00";
         if imem_ce_pulse = '1' then
           v_ce_inc := v_ce_inc + 1;
+          if imem_ce_cnt_u /= C_MAX_U32 then
+            imem_ce_cnt_u <= imem_ce_cnt_u + 1;
+          end if;
         end if;
         if dmem_ce_pulse = '1' then
           v_ce_inc := v_ce_inc + 1;
+          if dmem_ce_cnt_u /= C_MAX_U32 then
+            dmem_ce_cnt_u <= dmem_ce_cnt_u + 1;
+          end if;
         end if;
         if v_ce_inc /= "00" then
           if ecc_ce_cnt_u <= (C_MAX_U32 - resize(v_ce_inc, 32)) then
@@ -961,9 +2355,15 @@ begin
         v_ue_inc := "00";
         if imem_ue_pulse = '1' then
           v_ue_inc := v_ue_inc + 1;
+          if imem_ue_cnt_u /= C_MAX_U32 then
+            imem_ue_cnt_u <= imem_ue_cnt_u + 1;
+          end if;
         end if;
         if dmem_ue_pulse = '1' then
           v_ue_inc := v_ue_inc + 1;
+          if dmem_ue_cnt_u /= C_MAX_U32 then
+            dmem_ue_cnt_u <= dmem_ue_cnt_u + 1;
+          end if;
         end if;
         if v_ue_inc /= "00" then
           ecc_ue_latched <= '1';
@@ -971,6 +2371,28 @@ begin
             ecc_ue_cnt_u <= ecc_ue_cnt_u + resize(v_ue_inc, 32);
           else
             ecc_ue_cnt_u <= C_MAX_U32;
+          end if;
+        end if;
+
+        if bus_parity_err_p = '1' and bus_par_cnt_u /= C_MAX_U32 then
+          bus_par_cnt_u <= bus_par_cnt_u + 1;
+        end if;
+        if bus_timeout_p = '1' and bus_to_cnt_u /= C_MAX_U32 then
+          bus_to_cnt_u <= bus_to_cnt_u + 1;
+        end if;
+        if dma_err_pulse_s = '1' and dma_err_cnt_u /= C_MAX_U32 then
+          dma_err_cnt_u <= dma_err_cnt_u + 1;
+        end if;
+        if crypto_flt_pulse_s = '1' and crypto_flt_cnt_u /= C_MAX_U32 then
+          crypto_flt_cnt_u <= crypto_flt_cnt_u + 1;
+        end if;
+        if can_fifo_par_p_s = '1' and can_fifo_par_cnt_u /= C_MAX_U32 then
+          can_fifo_par_cnt_u <= can_fifo_par_cnt_u + 1;
+        end if;
+        if G_ENABLE_FT and G_ENABLE_SEM_HOOK and sem_uncorr_s2_r = '1' and sem_uncorr_prev_r = '0' then
+          sem_uncorr_latch_r <= '1';
+          if sem_uncorr_cnt_u /= x"FFFF" then
+            sem_uncorr_cnt_u <= sem_uncorr_cnt_u + 1;
           end if;
         end if;
       end if;
@@ -982,17 +2404,15 @@ begin
   --    & Unified 4-Subordinate Address Decoder
   -- ---------------------------------------------------------------------------
   p_arbiter_fsm : process(clk_i)
-    variable v_m0_wr : boolean;
-    variable v_m0_rd : boolean;
-    variable v_m1_wr : boolean;
-    variable v_m1_rd : boolean;
-    variable v_m0_any : boolean;
-    variable v_m1_any : boolean;
+    variable v_m0_wr, v_m0_rd, v_m0_any : boolean;
+    variable v_m1_wr, v_m1_rd, v_m1_any : boolean;
+    variable v_m2_wr, v_m2_rd, v_m2_any : boolean;
+    variable v_grant                    : natural range 0 to 3;
   begin
     if rising_edge(clk_i) then
       if rst_n_i = '0' then
         arb_state     <= ARB_IDLE;
-        arb_last_m1_r <= '0';
+        arb_rr_ptr_r  <= (others => '0');
         arb_tgt_r     <= TGT_IMEM;
         arb_seu_err_r <= '0';
       else
@@ -1004,11 +2424,34 @@ begin
             v_m0_rd  := (rmap_m_axil_o.arvalid = '1');
             v_m1_wr  := (cpu_m_axil_o.awvalid = '1');
             v_m1_rd  := (cpu_m_axil_o.arvalid = '1');
+            v_m2_wr  := G_ENABLE_SG_DMA and (dma_m_axil_o.awvalid = '1');
+            v_m2_rd  := G_ENABLE_SG_DMA and (dma_m_axil_o.arvalid = '1');
             v_m0_any := v_m0_wr or v_m0_rd;
             v_m1_any := v_m1_wr or v_m1_rd;
+            v_m2_any := v_m2_wr or v_m2_rd;
 
-            if v_m0_any and ((not v_m1_any) or (arb_last_m1_r = '1')) then
-              arb_last_m1_r <= '0';
+            -- Fair 3-master round-robin priority selection (0=RMAP, 1=CPU, 2=SG-DMA, 3=none)
+            v_grant := 3;
+            case arb_rr_ptr_r is
+              when "00" =>
+                if v_m0_any then v_grant := 0;
+                elsif v_m1_any then v_grant := 1;
+                elsif v_m2_any then v_grant := 2;
+                end if;
+              when "01" =>
+                if v_m1_any then v_grant := 1;
+                elsif v_m2_any then v_grant := 2;
+                elsif v_m0_any then v_grant := 0;
+                end if;
+              when others =>
+                if v_m2_any then v_grant := 2;
+                elsif v_m0_any then v_grant := 0;
+                elsif v_m1_any then v_grant := 1;
+                end if;
+            end case;
+
+            if v_grant = 0 then
+              arb_rr_ptr_r <= "01";
               if v_m0_wr then
                 arb_tgt_r <= decode_target(rmap_m_axil_o.awaddr);
                 arb_state <= ARB_M0_WR;
@@ -1016,14 +2459,23 @@ begin
                 arb_tgt_r <= decode_target(rmap_m_axil_o.araddr);
                 arb_state <= ARB_M0_RD;
               end if;
-            elsif v_m1_any then
-              arb_last_m1_r <= '1';
+            elsif v_grant = 1 then
+              arb_rr_ptr_r <= "10";
               if v_m1_wr then
                 arb_tgt_r <= decode_target(cpu_m_axil_o.awaddr);
                 arb_state <= ARB_M1_WR;
               else
                 arb_tgt_r <= decode_target(cpu_m_axil_o.araddr);
                 arb_state <= ARB_M1_RD;
+              end if;
+            elsif v_grant = 2 then
+              arb_rr_ptr_r <= "00";
+              if v_m2_wr then
+                arb_tgt_r <= decode_target(dma_m_axil_o.awaddr);
+                arb_state <= ARB_M2_WR;
+              else
+                arb_tgt_r <= decode_target(dma_m_axil_o.araddr);
+                arb_state <= ARB_M2_RD;
               end if;
             end if;
 
@@ -1047,6 +2499,16 @@ begin
               arb_state <= ARB_IDLE;
             end if;
 
+          when ARB_M2_WR =>
+            if sys_axil_o.bvalid = '1' and dma_m_axil_o.bready = '1' then
+              arb_state <= ARB_IDLE;
+            end if;
+
+          when ARB_M2_RD =>
+            if sys_axil_o.rvalid = '1' and dma_m_axil_o.rready = '1' then
+              arb_state <= ARB_IDLE;
+            end if;
+
           when others =>
             arb_state     <= ARB_IDLE;
             arb_seu_err_r <= '1';
@@ -1055,16 +2517,14 @@ begin
     end if;
   end process p_arbiter_fsm;
 
-  -- Master mux & Subordinate demux (gated cleanly when ARB_IDLE)
-  p_crossbar_comb : process(arb_state, arb_tgt_r, rmap_m_axil_o, cpu_m_axil_o,
-                            imem_axil_o, dmem_axil_o, sup_axil_o_eff, ext_axil_i, sys_axil_o)
+  -- Master mux (drives sys_axil_i into axil_integrity_guard, reads sys_axil_o)
+  p_master_mux_comb : process(arb_state, rmap_m_axil_o, cpu_m_axil_o, dma_m_axil_o, sys_axil_o)
     variable v_bus_req : t_axi4lite_subordinate_in;
-    variable v_bus_rsp : t_axi4lite_subordinate_out;
   begin
-    -- Default idle outputs
     v_bus_req     := c_axi4lite_subordinate_in_zero;
     rmap_m_axil_i <= c_axi4lite_subordinate_out_zero;
     cpu_m_axil_i  <= c_axi4lite_subordinate_out_zero;
+    dma_m_axil_i  <= c_axi4lite_subordinate_out_zero;
 
     case arb_state is
       when ARB_M0_WR =>
@@ -1113,38 +2573,91 @@ begin
         cpu_m_axil_i.rdata   <= sys_axil_o.rdata;
         cpu_m_axil_i.rresp   <= sys_axil_o.rresp;
 
+      when ARB_M2_WR =>
+        v_bus_req.awvalid := dma_m_axil_o.awvalid;
+        v_bus_req.awaddr  := dma_m_axil_o.awaddr;
+        v_bus_req.awprot  := dma_m_axil_o.awprot;
+        v_bus_req.wvalid  := dma_m_axil_o.wvalid;
+        v_bus_req.wdata   := dma_m_axil_o.wdata;
+        v_bus_req.wstrb   := dma_m_axil_o.wstrb;
+        v_bus_req.bready  := dma_m_axil_o.bready;
+        dma_m_axil_i.awready <= sys_axil_o.awready;
+        dma_m_axil_i.wready  <= sys_axil_o.wready;
+        dma_m_axil_i.bvalid  <= sys_axil_o.bvalid;
+        dma_m_axil_i.bresp   <= sys_axil_o.bresp;
+
+      when ARB_M2_RD =>
+        v_bus_req.arvalid := dma_m_axil_o.arvalid;
+        v_bus_req.araddr  := dma_m_axil_o.araddr;
+        v_bus_req.arprot  := dma_m_axil_o.arprot;
+        v_bus_req.rready  := dma_m_axil_o.rready;
+        dma_m_axil_i.arready <= sys_axil_o.arready;
+        dma_m_axil_i.rvalid  <= sys_axil_o.rvalid;
+        dma_m_axil_i.rdata   <= sys_axil_o.rdata;
+        dma_m_axil_i.rresp   <= sys_axil_o.rresp;
+
       when others =>
         null;
     end case;
 
     sys_axil_i <= v_bus_req;
+  end process p_master_mux_comb;
 
-    -- Subordinate demux
-    imem_axil_i <= c_axi4lite_subordinate_in_zero;
-    dmem_axil_i <= c_axi4lite_subordinate_in_zero;
-    sup_axil_i  <= c_axi4lite_subordinate_in_zero;
-    ext_axil_o  <= c_axi4lite_subordinate_in_zero;
-    v_bus_rsp   := c_axi4lite_subordinate_out_zero;
+  -- Subordinate demux (driven by guarded_axil_i from axil_integrity_guard)
+  p_sub_demux_comb : process(arb_state, arb_tgt_r, guarded_axil_i,
+                             imem_axil_o, dmem_axil_o, sup_axil_o_eff, spfi_axil_o,
+                             can_axil_o, dma_csr_axil_o, crypto_axil_o, eth_axil_o, cptp_axil_o, ext_axil_i)
+    variable v_bus_rsp : t_axi4lite_subordinate_out;
+  begin
+    imem_axil_i    <= c_axi4lite_subordinate_in_zero;
+    dmem_axil_i    <= c_axi4lite_subordinate_in_zero;
+    sup_axil_i     <= c_axi4lite_subordinate_in_zero;
+    spfi_axil_i    <= c_axi4lite_subordinate_in_zero;
+    can_axil_i     <= c_axi4lite_subordinate_in_zero;
+    dma_csr_axil_i <= c_axi4lite_subordinate_in_zero;
+    crypto_axil_i  <= c_axi4lite_subordinate_in_zero;
+    eth_axil_i     <= c_axi4lite_subordinate_in_zero;
+    cptp_axil_i    <= c_axi4lite_subordinate_in_zero;
+    ext_axil_o     <= c_axi4lite_subordinate_in_zero;
+    v_bus_rsp      := c_axi4lite_subordinate_out_zero;
 
     if arb_state /= ARB_IDLE then
       case arb_tgt_r is
         when TGT_IMEM =>
-          imem_axil_i <= v_bus_req;
-          v_bus_rsp   := imem_axil_o;
+          imem_axil_i    <= guarded_axil_i;
+          v_bus_rsp      := imem_axil_o;
         when TGT_DMEM =>
-          dmem_axil_i <= v_bus_req;
-          v_bus_rsp   := dmem_axil_o;
+          dmem_axil_i    <= guarded_axil_i;
+          v_bus_rsp      := dmem_axil_o;
         when TGT_SUP =>
-          sup_axil_i  <= v_bus_req;
-          v_bus_rsp   := sup_axil_o_eff;
+          sup_axil_i     <= guarded_axil_i;
+          v_bus_rsp      := sup_axil_o_eff;
+        when TGT_SPFI =>
+          spfi_axil_i    <= guarded_axil_i;
+          v_bus_rsp      := spfi_axil_o;
+        when TGT_CAN =>
+          can_axil_i     <= guarded_axil_i;
+          v_bus_rsp      := can_axil_o;
+        when TGT_DMA =>
+          dma_csr_axil_i <= guarded_axil_i;
+          v_bus_rsp      := dma_csr_axil_o;
+        when TGT_CRYPTO =>
+          crypto_axil_i  <= guarded_axil_i;
+          v_bus_rsp      := crypto_axil_o;
+        when TGT_ETH =>
+          eth_axil_i     <= guarded_axil_i;
+          v_bus_rsp      := eth_axil_o;
+        when TGT_CPTP =>
+          cptp_axil_i    <= guarded_axil_i;
+          v_bus_rsp      := cptp_axil_o;
         when others =>
-          ext_axil_o  <= v_bus_req;
-          v_bus_rsp   := ext_axil_i;
+          ext_axil_o     <= guarded_axil_i;
+          v_bus_rsp      := ext_axil_i;
       end case;
     end if;
 
-    sys_axil_o <= v_bus_rsp;
-  end process p_crossbar_comb;
+    guarded_axil_o <= v_bus_rsp;
+  end process p_sub_demux_comb;
 
   -- ---------------------------------------------------------------------------
   -- 7 & 8. AXI4-Lite Subordinate Adapters for ECC IMEM & DMEM (G_ENABLE_FT=true)
@@ -1466,13 +2979,662 @@ begin
   end process p_xbus_to_axil;
 
   -- ---------------------------------------------------------------------------
+  -- 9b. Optional ECSS-E-ST-50-11C Single/Dual-Lane 2-VC SpaceFibre Subsystem
+  --     MMIO mapped @ 0xF001_0000 (Link 0) & 0xF001_0100 (Link 1)
+  -- ---------------------------------------------------------------------------
+  gen_spacefibre : if G_ENABLE_SPACEFIBRE generate
+    signal l0_lane_start, l0_auto_start, l0_lane_reset, l0_standby_req : std_logic;
+    signal l0_lb_mode     : std_logic_vector(1 downto 0);
+    signal l0_active      : std_logic;
+    signal l0_state       : std_logic_vector(3 downto 0);
+    signal l0_word_sync   : std_logic;
+    signal l0_vc0_cred, l0_vc1_cred, l0_ber_cnt : std_logic_vector(7 downto 0);
+    signal l0_crc_err_p, l0_8b10b_err_p, l0_nack_tx_p, l0_retry_tx_p : std_logic;
+    signal l0_tx0_d, l0_tx1_d, l0_rx0_d, l0_rx1_d : std_logic_vector(31 downto 0);
+    signal l0_tx0_k, l0_tx1_k, l0_rx0_k, l0_rx1_k : std_logic_vector(3 downto 0);
+    signal l0_tx0_v, l0_tx0_r, l0_tx0_l, l0_tx0_u : std_logic;
+    signal l0_tx1_v, l0_tx1_r, l0_tx1_l, l0_tx1_u : std_logic;
+    signal l0_rx0_v, l0_rx0_r, l0_rx0_l, l0_rx0_u : std_logic;
+    signal l0_rx1_v, l0_rx1_r, l0_rx1_l, l0_rx1_u : std_logic;
+    signal l0_tx_10b, l0_rx_10b_mux : std_logic_vector(9 downto 0);
+    signal l0_tx_val, l0_rx_val_mux : std_logic;
+    signal l0_near_lb     : std_logic;
+    signal l0_seu_err     : std_logic;
+
+    signal l1_lane_start, l1_auto_start, l1_lane_reset, l1_standby_req : std_logic;
+    signal l1_lb_mode     : std_logic_vector(1 downto 0);
+    signal l1_active      : std_logic := '0';
+    signal l1_state       : std_logic_vector(3 downto 0) := (others => '0');
+    signal l1_word_sync   : std_logic := '0';
+    signal l1_vc0_cred, l1_vc1_cred, l1_ber_cnt : std_logic_vector(7 downto 0) := (others => '0');
+    signal l1_crc_err_p, l1_8b10b_err_p, l1_nack_tx_p, l1_retry_tx_p : std_logic := '0';
+    signal l1_tx0_d, l1_tx1_d, l1_rx0_d, l1_rx1_d : std_logic_vector(31 downto 0) := (others => '0');
+    signal l1_tx0_k, l1_tx1_k, l1_rx0_k, l1_rx1_k : std_logic_vector(3 downto 0) := (others => '0');
+    signal l1_tx0_v, l1_tx0_r, l1_tx0_l, l1_tx0_u : std_logic := '0';
+    signal l1_tx1_v, l1_tx1_r, l1_tx1_l, l1_tx1_u : std_logic := '0';
+    signal l1_rx0_v, l1_rx0_r, l1_rx0_l, l1_rx0_u : std_logic := '0';
+    signal l1_rx1_v, l1_rx1_r, l1_rx1_l, l1_rx1_u : std_logic := '0';
+    signal l1_tx_10b, l1_rx_10b_mux : std_logic_vector(9 downto 0) := (others => '0');
+    signal l1_tx_val, l1_rx_val_mux : std_logic := '0';
+    signal l1_near_lb     : std_logic := '0';
+    signal l1_seu_err     : std_logic := '0';
+  begin
+    u_spfi_bridge : component spfi_axil_bridge
+      generic map (
+        G_NUM_LINKS => G_NUM_SPACEFIBRE_LINKS
+      )
+      port map (
+        clk_i              => clk_i,
+        rst_n_i            => rst_n_i,
+        s_axil_i           => spfi_axil_i,
+        s_axil_o           => spfi_axil_o,
+        l0_lane_start_o    => l0_lane_start,
+        l0_auto_start_o    => l0_auto_start,
+        l0_lane_reset_o    => l0_lane_reset,
+        l0_standby_req_o   => l0_standby_req,
+        l0_lb_mode_o       => l0_lb_mode,
+        l0_lane_active_i   => l0_active,
+        l0_lane_state_i    => l0_state,
+        l0_rx_word_sync_i  => l0_word_sync,
+        l0_vc0_credits_i   => l0_vc0_cred,
+        l0_vc1_credits_i   => l0_vc1_cred,
+        l0_ber_cnt_i       => l0_ber_cnt,
+        l0_crc_err_p_i     => l0_crc_err_p,
+        l0_8b10b_err_p_i   => l0_8b10b_err_p,
+        l0_nack_tx_p_i     => l0_nack_tx_p,
+        l0_retry_tx_p_i    => l0_retry_tx_p,
+        l0_tx_vc0_tdata_o  => l0_tx0_d,
+        l0_tx_vc0_tkeep_o  => l0_tx0_k,
+        l0_tx_vc0_tvalid_o => l0_tx0_v,
+        l0_tx_vc0_tready_i => l0_tx0_r,
+        l0_tx_vc0_tlast_o  => l0_tx0_l,
+        l0_tx_vc0_tuser_o  => l0_tx0_u,
+        l0_tx_vc1_tdata_o  => l0_tx1_d,
+        l0_tx_vc1_tkeep_o  => l0_tx1_k,
+        l0_tx_vc1_tvalid_o => l0_tx1_v,
+        l0_tx_vc1_tready_i => l0_tx1_r,
+        l0_tx_vc1_tlast_o  => l0_tx1_l,
+        l0_tx_vc1_tuser_o  => l0_tx1_u,
+        l0_rx_vc0_tdata_i  => l0_rx0_d,
+        l0_rx_vc0_tkeep_i  => l0_rx0_k,
+        l0_rx_vc0_tvalid_i => l0_rx0_v,
+        l0_rx_vc0_tready_o => l0_rx0_r,
+        l0_rx_vc0_tlast_i  => l0_rx0_l,
+        l0_rx_vc0_tuser_i  => l0_rx0_u,
+        l0_rx_vc1_tdata_i  => l0_rx1_d,
+        l0_rx_vc1_tkeep_i  => l0_rx1_k,
+        l0_rx_vc1_tvalid_i => l0_rx1_v,
+        l0_rx_vc1_tready_o => l0_rx1_r,
+        l0_rx_vc1_tlast_i  => l0_rx1_l,
+        l0_rx_vc1_tuser_i  => l0_rx1_u,
+        l1_lane_start_o    => l1_lane_start,
+        l1_auto_start_o    => l1_auto_start,
+        l1_lane_reset_o    => l1_lane_reset,
+        l1_standby_req_o   => l1_standby_req,
+        l1_lb_mode_o       => l1_lb_mode,
+        l1_lane_active_i   => l1_active,
+        l1_lane_state_i    => l1_state,
+        l1_rx_word_sync_i  => l1_word_sync,
+        l1_vc0_credits_i   => l1_vc0_cred,
+        l1_vc1_credits_i   => l1_vc1_cred,
+        l1_ber_cnt_i       => l1_ber_cnt,
+        l1_crc_err_p_i     => l1_crc_err_p,
+        l1_8b10b_err_p_i   => l1_8b10b_err_p,
+        l1_nack_tx_p_i     => l1_nack_tx_p,
+        l1_retry_tx_p_i    => l1_retry_tx_p,
+        l1_tx_vc0_tdata_o  => l1_tx0_d,
+        l1_tx_vc0_tkeep_o  => l1_tx0_k,
+        l1_tx_vc0_tvalid_o => l1_tx0_v,
+        l1_tx_vc0_tready_i => l1_tx0_r,
+        l1_tx_vc0_tlast_o  => l1_tx0_l,
+        l1_tx_vc0_tuser_o  => l1_tx0_u,
+        l1_tx_vc1_tdata_o  => l1_tx1_d,
+        l1_tx_vc1_tkeep_o  => l1_tx1_k,
+        l1_tx_vc1_tvalid_o => l1_tx1_v,
+        l1_tx_vc1_tready_i => l1_tx1_r,
+        l1_tx_vc1_tlast_o  => l1_tx1_l,
+        l1_tx_vc1_tuser_o  => l1_tx1_u,
+        l1_rx_vc0_tdata_i  => l1_rx0_d,
+        l1_rx_vc0_tkeep_i  => l1_rx0_k,
+        l1_rx_vc0_tvalid_i => l1_rx0_v,
+        l1_rx_vc0_tready_o => l1_rx0_r,
+        l1_rx_vc0_tlast_i  => l1_rx0_l,
+        l1_rx_vc0_tuser_i  => l1_rx0_u,
+        l1_rx_vc1_tdata_i  => l1_rx1_d,
+        l1_rx_vc1_tkeep_i  => l1_rx1_k,
+        l1_rx_vc1_tvalid_i => l1_rx1_v,
+        l1_rx_vc1_tready_o => l1_rx1_r,
+        l1_rx_vc1_tlast_i  => l1_rx1_l,
+        l1_rx_vc1_tuser_i  => l1_rx1_u
+      );
+
+    -- Mode 01 near-end parallel loopback & Mode 10 cross-loopback mux
+    l0_near_lb    <= '1' when l0_lb_mode = "01" else '0';
+    l0_rx_10b_mux <= l1_tx_10b when (G_NUM_SPACEFIBRE_LINKS = 2 and l0_lb_mode = "10") else spfi_serdes_rx_10b_i;
+    l0_rx_val_mux <= l1_tx_val when (G_NUM_SPACEFIBRE_LINKS = 2 and l0_lb_mode = "10") else spfi_serdes_rx_valid_i;
+
+    u_spacefibre_0 : component spfi_core_top
+      generic map (
+        G_CLEARLINE_CYCLES => G_SPFI_CLEARLINE_CYCLES,
+        G_INIT_GOOD_WORDS  => G_SPFI_INIT_GOOD_WORDS
+      )
+      port map (
+        clk_i                => clk_i,
+        rst_n_i              => rst_n_i,
+        lane_start_i         => l0_lane_start,
+        auto_start_i         => l0_auto_start,
+        lane_reset_i         => l0_lane_reset,
+        standby_req_i        => l0_standby_req,
+        no_signal_i          => '0',
+        near_end_loopback_i  => l0_near_lb,
+        s_axis_vc0_tdata     => l0_tx0_d,
+        s_axis_vc0_tkeep     => l0_tx0_k,
+        s_axis_vc0_tvalid    => l0_tx0_v,
+        s_axis_vc0_tready    => l0_tx0_r,
+        s_axis_vc0_tlast     => l0_tx0_l,
+        s_axis_vc0_tuser     => l0_tx0_u,
+        s_axis_vc1_tdata     => l0_tx1_d,
+        s_axis_vc1_tkeep     => l0_tx1_k,
+        s_axis_vc1_tvalid    => l0_tx1_v,
+        s_axis_vc1_tready    => l0_tx1_r,
+        s_axis_vc1_tlast     => l0_tx1_l,
+        s_axis_vc1_tuser     => l0_tx1_u,
+        m_axis_vc0_tdata     => l0_rx0_d,
+        m_axis_vc0_tkeep     => l0_rx0_k,
+        m_axis_vc0_tvalid    => l0_rx0_v,
+        m_axis_vc0_tready    => l0_rx0_r,
+        m_axis_vc0_tlast     => l0_rx0_l,
+        m_axis_vc0_tuser     => l0_rx0_u,
+        m_axis_vc1_tdata     => l0_rx1_d,
+        m_axis_vc1_tkeep     => l0_rx1_k,
+        m_axis_vc1_tvalid    => l0_rx1_v,
+        m_axis_vc1_tready    => l0_rx1_r,
+        m_axis_vc1_tlast     => l0_rx1_l,
+        m_axis_vc1_tuser     => l0_rx1_u,
+        bc_tx_valid_i        => '0',
+        bc_tx_ready_o        => open,
+        bc_tx_ch_i           => (others => '0'),
+        bc_tx_type_i         => (others => '0'),
+        bc_tx_data_i         => (others => '0'),
+        bc_rx_valid_o        => open,
+        bc_rx_ch_o           => open,
+        bc_rx_type_o         => open,
+        bc_rx_data_o         => open,
+        bc_rx_status_o       => open,
+        serdes_tx_10b_o      => l0_tx_10b,
+        serdes_tx_valid_o    => l0_tx_val,
+        serdes_rx_10b_i      => l0_rx_10b_mux,
+        serdes_rx_valid_i    => l0_rx_val_mux,
+        lane_active_o        => l0_active,
+        lane_state_o         => l0_state,
+        rx_word_sync_o       => l0_word_sync,
+        tx_ack_pulse_o       => open,
+        rx_ack_pulse_o       => open,
+        tx_nack_pulse_o      => l0_nack_tx_p,
+        rx_nack_pulse_o      => open,
+        tx_retry_pulse_o     => l0_retry_tx_p,
+        rx_retry_pulse_o     => open,
+        tx_skip_pulse_o      => open,
+        rx_skip_pulse_o      => open,
+        rx_full_pulse_o      => open,
+        rx_crc_err_pulse_o   => l0_crc_err_p,
+        rx_8b10b_err_pulse_o => l0_8b10b_err_p,
+        ber_err_cnt_o        => l0_ber_cnt,
+        ber_trip_pulse_o     => open,
+        vc0_tx_credits_o     => l0_vc0_cred,
+        vc1_tx_credits_o     => l0_vc1_cred,
+        fsm_seu_err_o        => l0_seu_err
+      );
+
+    spfi_serdes_tx_10b_o   <= l0_tx_10b;
+    spfi_serdes_tx_valid_o <= l0_tx_val;
+    spfi_lane_active_o     <= l0_active;
+    spfi_lane_state_o      <= l0_state;
+    spfi_s_axis_vc0_tready <= '0';
+    spfi_s_axis_vc1_tready <= '0';
+    spfi_m_axis_vc0_tdata  <= l0_rx0_d;
+    spfi_m_axis_vc0_tkeep  <= l0_rx0_k;
+    spfi_m_axis_vc0_tvalid <= l0_rx0_v;
+    spfi_m_axis_vc0_tlast  <= l0_rx0_l;
+    spfi_m_axis_vc0_tuser  <= l0_rx0_u;
+    spfi_m_axis_vc1_tdata  <= l0_rx1_d;
+    spfi_m_axis_vc1_tkeep  <= l0_rx1_k;
+    spfi_m_axis_vc1_tvalid <= l0_rx1_v;
+    spfi_m_axis_vc1_tlast  <= l0_rx1_l;
+    spfi_m_axis_vc1_tuser  <= l0_rx1_u;
+
+    gen_spfi_link1 : if G_NUM_SPACEFIBRE_LINKS = 2 generate
+      l1_near_lb    <= '1' when l1_lb_mode = "01" else '0';
+      l1_rx_10b_mux <= l0_tx_10b when l1_lb_mode = "10" else spfi1_serdes_rx_10b_i;
+      l1_rx_val_mux <= l0_tx_val when l1_lb_mode = "10" else spfi1_serdes_rx_valid_i;
+
+      u_spacefibre_1 : component spfi_core_top
+        generic map (
+          G_CLEARLINE_CYCLES => G_SPFI_CLEARLINE_CYCLES,
+          G_INIT_GOOD_WORDS  => G_SPFI_INIT_GOOD_WORDS
+        )
+        port map (
+          clk_i                => clk_i,
+          rst_n_i              => rst_n_i,
+          lane_start_i         => l1_lane_start,
+          auto_start_i         => l1_auto_start,
+          lane_reset_i         => l1_lane_reset,
+          standby_req_i        => l1_standby_req,
+          no_signal_i          => '0',
+          near_end_loopback_i  => l1_near_lb,
+          s_axis_vc0_tdata     => l1_tx0_d,
+          s_axis_vc0_tkeep     => l1_tx0_k,
+          s_axis_vc0_tvalid    => l1_tx0_v,
+          s_axis_vc0_tready    => l1_tx0_r,
+          s_axis_vc0_tlast     => l1_tx0_l,
+          s_axis_vc0_tuser     => l1_tx0_u,
+          s_axis_vc1_tdata     => l1_tx1_d,
+          s_axis_vc1_tkeep     => l1_tx1_k,
+          s_axis_vc1_tvalid    => l1_tx1_v,
+          s_axis_vc1_tready    => l1_tx1_r,
+          s_axis_vc1_tlast     => l1_tx1_l,
+          s_axis_vc1_tuser     => l1_tx1_u,
+          m_axis_vc0_tdata     => l1_rx0_d,
+          m_axis_vc0_tkeep     => l1_rx0_k,
+          m_axis_vc0_tvalid    => l1_rx0_v,
+          m_axis_vc0_tready    => l1_rx0_r,
+          m_axis_vc0_tlast     => l1_rx0_l,
+          m_axis_vc0_tuser     => l1_rx0_u,
+          m_axis_vc1_tdata     => l1_rx1_d,
+          m_axis_vc1_tkeep     => l1_rx1_k,
+          m_axis_vc1_tvalid    => l1_rx1_v,
+          m_axis_vc1_tready    => l1_rx1_r,
+          m_axis_vc1_tlast     => l1_rx1_l,
+          m_axis_vc1_tuser     => l1_rx1_u,
+          bc_tx_valid_i        => '0',
+          bc_tx_ready_o        => open,
+          bc_tx_ch_i           => (others => '0'),
+          bc_tx_type_i         => (others => '0'),
+          bc_tx_data_i         => (others => '0'),
+          bc_rx_valid_o        => open,
+          bc_rx_ch_o           => open,
+          bc_rx_type_o         => open,
+          bc_rx_data_o         => open,
+          bc_rx_status_o       => open,
+          serdes_tx_10b_o      => l1_tx_10b,
+          serdes_tx_valid_o    => l1_tx_val,
+          serdes_rx_10b_i      => l1_rx_10b_mux,
+          serdes_rx_valid_i    => l1_rx_val_mux,
+          lane_active_o        => l1_active,
+          lane_state_o         => l1_state,
+          rx_word_sync_o       => l1_word_sync,
+          tx_ack_pulse_o       => open,
+          rx_ack_pulse_o       => open,
+          tx_nack_pulse_o      => l1_nack_tx_p,
+          rx_nack_pulse_o      => open,
+          tx_retry_pulse_o     => l1_retry_tx_p,
+          rx_retry_pulse_o     => open,
+          tx_skip_pulse_o      => open,
+          rx_skip_pulse_o      => open,
+          rx_full_pulse_o      => open,
+          rx_crc_err_pulse_o   => l1_crc_err_p,
+          rx_8b10b_err_pulse_o => l1_8b10b_err_p,
+          ber_err_cnt_o        => l1_ber_cnt,
+          ber_trip_pulse_o     => open,
+          vc0_tx_credits_o     => l1_vc0_cred,
+          vc1_tx_credits_o     => l1_vc1_cred,
+          fsm_seu_err_o        => l1_seu_err
+        );
+    end generate gen_spfi_link1;
+
+    spfi1_serdes_tx_10b_o   <= l1_tx_10b;
+    spfi1_serdes_tx_valid_o <= l1_tx_val;
+    spfi1_lane_active_o     <= l1_active;
+    spfi1_lane_state_o      <= l1_state;
+    spfi_fsm_seu_err        <= l0_seu_err or l1_seu_err;
+  end generate gen_spacefibre;
+
+  gen_no_spacefibre : if not G_ENABLE_SPACEFIBRE generate
+    spfi_axil_o             <= c_axi4lite_subordinate_out_zero;
+    spfi_s_axis_vc0_tready  <= '0';
+    spfi_s_axis_vc1_tready  <= '0';
+    spfi_m_axis_vc0_tdata   <= (others => '0');
+    spfi_m_axis_vc0_tkeep   <= (others => '0');
+    spfi_m_axis_vc0_tvalid  <= '0';
+    spfi_m_axis_vc0_tlast   <= '0';
+    spfi_m_axis_vc0_tuser   <= '0';
+    spfi_m_axis_vc1_tdata   <= (others => '0');
+    spfi_m_axis_vc1_tkeep   <= (others => '0');
+    spfi_m_axis_vc1_tvalid  <= '0';
+    spfi_m_axis_vc1_tlast   <= '0';
+    spfi_m_axis_vc1_tuser   <= '0';
+    spfi_serdes_tx_10b_o    <= (others => '0');
+    spfi_serdes_tx_valid_o  <= '0';
+    spfi_lane_active_o      <= '0';
+    spfi_lane_state_o       <= (others => '0');
+    spfi1_serdes_tx_10b_o   <= (others => '0');
+    spfi1_serdes_tx_valid_o <= '0';
+    spfi1_lane_active_o     <= '0';
+    spfi1_lane_state_o      <= (others => '0');
+    spfi_fsm_seu_err        <= '0';
+  end generate gen_no_spacefibre;
+
+  -- ---------------------------------------------------------------------------
+  -- 9c. Optional Class A Gigabit Ethernet MAC + AXI4-Stream Bridge (@ 0xF005_0000)
+  -- ---------------------------------------------------------------------------
+  gen_eth_mac : if G_ENABLE_ETH_MAC generate
+    signal br_mac_tx_tdata  : std_logic_vector(7 downto 0);
+    signal br_mac_tx_tvalid : std_logic;
+    signal br_mac_tx_tready : std_logic;
+    signal br_mac_tx_tlast  : std_logic;
+    signal br_mac_tx_tuser  : std_logic;
+    signal br_mac_rx_tdata  : std_logic_vector(7 downto 0);
+    signal br_mac_rx_tvalid : std_logic;
+    signal br_mac_rx_tready : std_logic;
+    signal br_mac_rx_tlast  : std_logic;
+    signal br_mac_rx_tuser  : std_logic;
+    signal br_mii_mode_eff  : std_logic;
+    signal br_tx_done_p     : std_logic;
+    signal br_rx_fcs_ok_p   : std_logic;
+    signal br_rx_fcs_err_p  : std_logic;
+    signal br_mdio_req_v    : std_logic;
+    signal br_mdio_req_rw   : std_logic;
+    signal br_mdio_req_phy  : std_logic_vector(4 downto 0);
+    signal br_mdio_req_reg  : std_logic_vector(4 downto 0);
+    signal br_mdio_req_wd   : std_logic_vector(15 downto 0);
+    signal br_mdio_req_rdy  : std_logic;
+    signal br_mdio_rsp_v    : std_logic;
+    signal br_mdio_rsp_rd   : std_logic_vector(15 downto 0);
+    signal br_seu_err       : std_logic;
+    signal mac_seu_err      : std_logic;
+  begin
+    u_eth_bridge : component eth_axis_bridge
+      generic map (
+        G_FIFO_DEPTH_WORDS => 64
+      )
+      port map (
+        clk_i                => clk_i,
+        rst_n_i              => rst_n_i,
+        s_axil_i             => eth_axil_i,
+        s_axil_o             => eth_axil_o,
+        ext_s_axis_tx_tdata  => eth_s_axis_tx_tdata,
+        ext_s_axis_tx_tvalid => eth_s_axis_tx_tvalid,
+        ext_s_axis_tx_tready => eth_s_axis_tx_tready,
+        ext_s_axis_tx_tlast  => eth_s_axis_tx_tlast,
+        ext_s_axis_tx_tuser  => eth_s_axis_tx_tuser,
+        ext_m_axis_rx_tdata  => eth_m_axis_rx_tdata,
+        ext_m_axis_rx_tvalid => eth_m_axis_rx_tvalid,
+        ext_m_axis_rx_tready => eth_m_axis_rx_tready,
+        ext_m_axis_rx_tlast  => eth_m_axis_rx_tlast,
+        ext_m_axis_rx_tuser  => eth_m_axis_rx_tuser,
+        mac_m_axis_tx_tdata  => br_mac_tx_tdata,
+        mac_m_axis_tx_tvalid => br_mac_tx_tvalid,
+        mac_m_axis_tx_tready => br_mac_tx_tready,
+        mac_m_axis_tx_tlast  => br_mac_tx_tlast,
+        mac_m_axis_tx_tuser  => br_mac_tx_tuser,
+        mac_s_axis_rx_tdata  => br_mac_rx_tdata,
+        mac_s_axis_rx_tvalid => br_mac_rx_tvalid,
+        mac_s_axis_rx_tready => br_mac_rx_tready,
+        mac_s_axis_rx_tlast  => br_mac_rx_tlast,
+        mac_s_axis_rx_tuser  => br_mac_rx_tuser,
+        mii_mode_ext_i       => eth_mii_mode_i,
+        mii_mode_eff_o       => br_mii_mode_eff,
+        tx_done_pulse_i      => br_tx_done_p,
+        rx_fcs_ok_pulse_i    => br_rx_fcs_ok_p,
+        rx_fcs_err_pulse_i   => br_rx_fcs_err_p,
+        mdio_req_valid_o     => br_mdio_req_v,
+        mdio_req_rw_o        => br_mdio_req_rw,
+        mdio_req_phy_o       => br_mdio_req_phy,
+        mdio_req_reg_o       => br_mdio_req_reg,
+        mdio_req_wdata_o     => br_mdio_req_wd,
+        mdio_req_ready_i     => br_mdio_req_rdy,
+        mdio_rsp_valid_i     => br_mdio_rsp_v,
+        mdio_rsp_rdata_i     => br_mdio_rsp_rd,
+        fsm_seu_err_o        => br_seu_err
+      );
+
+    u_eth_mac : component eth_mac_top
+      generic map (
+        G_USE_RX_ASYNC_FIFO => true,
+        G_ENABLE_MII_MODE   => G_ETH_ENABLE_MII_MODE,
+        G_MDIO_CLK_DIV      => 20
+      )
+      port map (
+        clk_i              => clk_i,
+        rst_n_i            => rst_n_i,
+        mii_mode_i         => br_mii_mode_eff,
+        s_axis_tx_tdata    => br_mac_tx_tdata,
+        s_axis_tx_tvalid   => br_mac_tx_tvalid,
+        s_axis_tx_tready   => br_mac_tx_tready,
+        s_axis_tx_tlast    => br_mac_tx_tlast,
+        s_axis_tx_tuser    => br_mac_tx_tuser,
+        m_axis_rx_tdata    => br_mac_rx_tdata,
+        m_axis_rx_tvalid   => br_mac_rx_tvalid,
+        m_axis_rx_tready   => br_mac_rx_tready,
+        m_axis_rx_tlast    => br_mac_rx_tlast,
+        m_axis_rx_tuser    => br_mac_rx_tuser,
+        gmii_txd_o         => eth_gmii_txd_o,
+        gmii_tx_en_o       => eth_gmii_tx_en_o,
+        gmii_tx_er_o       => eth_gmii_tx_er_o,
+        gmii_rxc_i         => eth_gmii_rxc_i,
+        gmii_rxd_i         => eth_gmii_rxd_i,
+        gmii_rx_dv_i       => eth_gmii_rx_dv_i,
+        gmii_rx_er_i       => eth_gmii_rx_er_i,
+        mdio_req_valid_i   => br_mdio_req_v,
+        mdio_req_rw_i      => br_mdio_req_rw,
+        mdio_req_phy_i     => br_mdio_req_phy,
+        mdio_req_reg_i     => br_mdio_req_reg,
+        mdio_req_wdata_i   => br_mdio_req_wd,
+        mdio_req_ready_o   => br_mdio_req_rdy,
+        mdio_rsp_valid_o   => br_mdio_rsp_v,
+        mdio_rsp_rdata_o   => br_mdio_rsp_rd,
+        mdc_o              => eth_mdc_o,
+        mdio_i             => eth_mdio_i,
+        mdio_o             => eth_mdio_o,
+        mdio_t_o           => eth_mdio_t_o,
+        tx_done_pulse_o    => br_tx_done_p,
+        rx_fcs_ok_pulse_o  => br_rx_fcs_ok_p,
+        rx_fcs_err_pulse_o => br_rx_fcs_err_p,
+        fsm_seu_err_o      => mac_seu_err
+      );
+
+    eth_fsm_seu_err <= br_seu_err or mac_seu_err;
+  end generate gen_eth_mac;
+
+  gen_no_eth_mac : if not G_ENABLE_ETH_MAC generate
+    eth_axil_o           <= c_axi4lite_subordinate_out_zero;
+    eth_s_axis_tx_tready <= '0';
+    eth_m_axis_rx_tdata  <= (others => '0');
+    eth_m_axis_rx_tvalid <= '0';
+    eth_m_axis_rx_tlast  <= '0';
+    eth_m_axis_rx_tuser  <= '0';
+    eth_gmii_txd_o       <= (others => '0');
+    eth_gmii_tx_en_o     <= '0';
+    eth_gmii_tx_er_o     <= '0';
+    eth_mdc_o            <= '0';
+    eth_mdio_o           <= '1';
+    eth_mdio_t_o         <= '1';
+    eth_fsm_seu_err      <= '0';
+  end generate gen_no_eth_mac;
+
+  -- ---------------------------------------------------------------------------
+  -- 9d. Optional CAN 2.0B / CAN-FD Controller Subsystem (@ 0xF002_0000)
+  -- ---------------------------------------------------------------------------
+  gen_can : if G_ENABLE_CAN generate
+    function f_can_fifo_depth(tier : natural) return positive is
+    begin
+      if tier = 1 then
+        return 2;
+      else
+        return 4;
+      end if;
+    end function f_can_fifo_depth;
+    constant C_CAN_FIFO_DEPTH : positive range 2 to 4 := f_can_fifo_depth(G_TIER_CLASS);
+  begin
+    u_can_ctrl : component can_axil_top
+      generic map (
+        G_ENABLE_FT  => G_ENABLE_FT,
+        G_FIFO_DEPTH => C_CAN_FIFO_DEPTH
+      )
+      port map (
+        clk_i                => clk_i,
+        rst_n_i              => rst_n_i,
+        s_axil_i             => can_axil_i,
+        s_axil_o             => can_axil_o,
+        can_tx_o             => can_tx_o,
+        can_rx_i             => can_rx_sync_s,
+        fifo_par_inj_i       => can_fifo_par_inj_i,
+        irq_o                => open,
+        fifo_par_err_pulse_o => can_fifo_par_p_s,
+        fsm_seu_err_o        => can_fsm_seu_err
+      );
+  end generate gen_can;
+
+  gen_no_can : if not G_ENABLE_CAN generate
+    can_axil_o       <= c_axi4lite_subordinate_out_zero;
+    can_tx_o         <= '1';
+    can_fifo_par_p_s <= '0';
+    can_fsm_seu_err  <= '0';
+  end generate gen_no_can;
+
+  -- ---------------------------------------------------------------------------
+  -- 9e. Optional Scatter-Gather DMA Engine (@ 0xF003_0000, Cheby regs/sg_dma.cheby)
+  -- ---------------------------------------------------------------------------
+  gen_sg_dma : if G_ENABLE_SG_DMA generate
+    u_sg_dma : component sg_dma_engine
+      generic map (
+        G_ENABLE_FT          => G_ENABLE_FT,
+        G_DMA_TIMEOUT_CYCLES => G_DMA_TIMEOUT_CYCLES
+      )
+      port map (
+        clk_i            => clk_i,
+        rst_n_i          => rst_n_i,
+        s_axil_csr_i     => dma_csr_axil_i,
+        s_axil_csr_o     => dma_csr_axil_o,
+        m_axil_mem_o     => dma_m_axil_o,
+        m_axil_mem_i     => dma_m_axil_i,
+        m_axis_tx_tdata  => m_axis_dma_tx_tdata,
+        m_axis_tx_tkeep  => m_axis_dma_tx_tkeep,
+        m_axis_tx_tvalid => m_axis_dma_tx_tvalid,
+        m_axis_tx_tready => m_axis_dma_tx_tready,
+        m_axis_tx_tlast  => m_axis_dma_tx_tlast,
+        m_axis_tx_tuser  => m_axis_dma_tx_tuser,
+        s_axis_rx_tdata  => s_axis_dma_rx_tdata,
+        s_axis_rx_tkeep  => s_axis_dma_rx_tkeep,
+        s_axis_rx_tvalid => s_axis_dma_rx_tvalid,
+        s_axis_rx_tready => s_axis_dma_rx_tready,
+        s_axis_rx_tlast  => s_axis_dma_rx_tlast,
+        s_axis_rx_tuser  => s_axis_dma_rx_tuser,
+        irq_o            => dma_irq_o,
+        dma_err_pulse_o  => dma_err_pulse_s,
+        fsm_seu_err_o    => dma_fsm_seu_err
+      );
+  end generate gen_sg_dma;
+
+  gen_no_sg_dma : if not G_ENABLE_SG_DMA generate
+    dma_csr_axil_o       <= c_axi4lite_subordinate_out_zero;
+    dma_m_axil_o         <= c_axi4lite_subordinate_in_zero;
+    m_axis_dma_tx_tdata  <= (others => '0');
+    m_axis_dma_tx_tkeep  <= (others => '0');
+    m_axis_dma_tx_tvalid <= '0';
+    m_axis_dma_tx_tlast  <= '0';
+    m_axis_dma_tx_tuser  <= '0';
+    s_axis_dma_rx_tready <= '0';
+    dma_irq_o            <= '0';
+    dma_err_pulse_s      <= '0';
+    dma_fsm_seu_err      <= '0';
+  end generate gen_no_sg_dma;
+
+  -- ---------------------------------------------------------------------------
+  -- 9f. Optional Configurable Crypto & Secure Boot Subsystem (@ 0xF004_0000)
+  -- ---------------------------------------------------------------------------
+  gen_crypto : if G_ENABLE_CRYPTO generate
+    signal ecc_ue_any_p : std_logic;
+  begin
+    ecc_ue_any_p <= imem_ue_pulse or dmem_ue_pulse;
+
+    u_crypto : component crypto_top
+      generic map (
+        G_ENABLE_FT      => G_ENABLE_FT,
+        G_CRYPTO_SHA256  => G_CRYPTO_SHA256,
+        G_CRYPTO_AES_GCM => G_CRYPTO_AES_GCM,
+        G_CRYPTO_ASCON   => G_CRYPTO_ASCON
+      )
+      port map (
+        clk_i                => clk_i,
+        rst_n_i              => rst_n_i,
+        s_axil_i             => crypto_axil_i,
+        s_axil_o             => crypto_axil_o,
+        dcls_mismatch_i      => dcls_mismatch_pulse,
+        ecc_ue_alert_i       => ecc_ue_any_p,
+        crypto_fault_inj_i   => crypto_fault_inj_i,
+        crypto_fault_pulse_o => crypto_flt_pulse_s,
+        fsm_seu_err_o        => crypto_fsm_seu_err
+      );
+  end generate gen_crypto;
+
+  gen_no_crypto : if not G_ENABLE_CRYPTO generate
+    crypto_axil_o      <= c_axi4lite_subordinate_out_zero;
+    crypto_flt_pulse_s <= '0';
+    crypto_fsm_seu_err <= '0';
+  end generate gen_no_crypto;
+
+  -- ---------------------------------------------------------------------------
+  -- 9g. Optional SpaceWire CPTP (ECSS-E-ST-50-53C PID 0x02) PUS-C Mailbox (@ 0xF006_0000)
+  -- ---------------------------------------------------------------------------
+  gen_spw_cptp : if G_ENABLE_SPW_CPTP generate
+    u_spw_cptp_demux : component spw_cptp_demux
+      generic map (
+        G_MAX_PKT_BYTES => 512
+      )
+      port map (
+        clk_i           => clk_i,
+        rst_n_i         => rst_n_i,
+        s_axil_i        => cptp_axil_i,
+        s_axil_o        => cptp_axil_o,
+        spw_rx_valid_i  => spw_cptp_rx_valid_i,
+        spw_rx_ready_o  => spw_cptp_rx_ready_o,
+        spw_rx_data_i   => spw_cptp_rx_data_i,
+        spw_rx_eop_i    => spw_cptp_rx_eop_i,
+        spw_rx_eep_i    => spw_cptp_rx_eep_i,
+        spw_tx_valid_o  => spw_cptp_tx_valid_o,
+        spw_tx_ready_i  => spw_cptp_tx_ready_i,
+        spw_tx_data_o   => spw_cptp_tx_data_o,
+        spw_tx_eop_o    => spw_cptp_tx_eop_o,
+        spw_tx_eep_o    => spw_cptp_tx_eep_o,
+        rmap_rx_valid_o => open,
+        rmap_rx_ready_i => '1',
+        rmap_rx_data_o  => open,
+        rmap_rx_eop_o   => open,
+        rmap_rx_eep_o   => open,
+        rmap_tx_valid_i => '0',
+        rmap_tx_ready_o => open,
+        rmap_tx_data_i  => (others => '0'),
+        rmap_tx_eop_i   => '0',
+        rmap_tx_eep_i   => '0',
+        rx_irq_o        => pus_rx_irq_o,
+        fsm_seu_err_o   => cptp_fsm_seu_err
+      );
+  end generate gen_spw_cptp;
+
+  gen_no_spw_cptp : if not G_ENABLE_SPW_CPTP generate
+    cptp_axil_o         <= c_axi4lite_subordinate_out_zero;
+    spw_cptp_rx_ready_o <= '0';
+    spw_cptp_tx_valid_o <= '0';
+    spw_cptp_tx_data_o  <= (others => '0');
+    spw_cptp_tx_eop_o   <= '0';
+    spw_cptp_tx_eep_o   <= '0';
+    pus_rx_irq_o        <= '0';
+    cptp_fsm_seu_err    <= '0';
+  end generate gen_no_spw_cptp;
+
+  -- ---------------------------------------------------------------------------
   -- 10. Top-Level Safety Alerts
   -- ---------------------------------------------------------------------------
-  dcls_locked_o   <= dcls_locked;
-  dcls_rollback_o <= dcls_rollback;
-  dcls_mismatch_o <= dcls_mismatch_latched;
-  ecc_ue_alert_o  <= ecc_ue_latched;
-  fsm_seu_err_o   <= dcls_fsm_seu_err or imem_fsm_seu_err or dmem_fsm_seu_err or
-                     arb_seu_err_r or imem_bax_seu_r or dmem_bax_seu_r or x2a_seu_err_r;
+  clk_fail_alert_o <= clk_mon_alert_s;
+  safe_mode_o      <= fdir_safe_mode_s;
+  dcls_locked_o    <= dcls_locked;
+  dcls_rollback_o  <= dcls_rollback;
+  dcls_mismatch_o  <= eff_dcls_latch_s;
+  ecc_ue_alert_o   <= eff_ue_latch_s;
+  fsm_seu_err_o    <= dcls_fsm_seu_err or imem_fsm_seu_err or dmem_fsm_seu_err or
+                      arb_seu_err_r or imem_bax_seu_r or dmem_bax_seu_r or x2a_seu_err_r or
+                      spfi_fsm_seu_err or eth_fsm_seu_err or can_fsm_seu_err or dma_fsm_seu_err or
+                      crypto_fsm_seu_err or cptp_fsm_seu_err or bus_guard_seu_err;
 
 end architecture rtl;

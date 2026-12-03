@@ -109,3 +109,367 @@
         access: rw
         preset: 0
         description: Cold-reset-only hardware checkpoint word 1 (salted CRC-32 / state integrity word, preserved across DCLS warm-reset rollback)
+    - reg:
+        name: pps_timestamp
+        width: 32
+        access: ro
+        description: Free-running 32-bit clk_i tick counter captured on the most recent synchronized rising edge of pps_i
+    - reg:
+        name: pps_count
+        width: 32
+        access: ro
+        description: Count of synchronized rising edges observed on pps_i since cold reset (preserved across clear_counters)
+    - reg:
+        name: soc_caps
+        width: 32
+        access: ro
+        description: Read-only SoC compile-time capability bitmask for SDK/Commander auto-discovery
+        children:
+          - field:
+              name: ft_en
+              range: 0
+              description: "1=BCAI-RVFT fault-tolerant mode enabled (DCLS+ECC+TMR+BusGuard)"
+          - field:
+              name: ext_periph_en
+              range: 1
+              description: "1=Avionics peripherals enabled (UART1/RS422, SPI, TWI, PWM, GPTMR, WDT)"
+          - field:
+              name: spfi_links
+              range: 3-2
+              description: "Number of SpaceFibre links enabled (0, 1, or 2)"
+          - field:
+              name: can_en
+              range: 4
+              description: "1=CAN 2.0B / CAN-FD controller enabled @ 0xF002_0000"
+          - field:
+              name: dma_en
+              range: 5
+              description: "1=Hardened Scatter-Gather DMA enabled @ 0xF003_0000"
+          - field:
+              name: eth_en
+              range: 6
+              description: "1=Class A Gigabit Ethernet AXI-Stream bridge enabled @ 0xF005_0000"
+          - field:
+              name: crypto_en
+              range: 7
+              description: "1=Configurable Crypto & Secure Boot engine enabled @ 0xF004_0000"
+          - field:
+              name: crypto_sha256
+              range: 8
+              description: "1=Hardware SHA-256 enabled"
+          - field:
+              name: crypto_aes_gcm
+              range: 9
+              description: "1=Hardware AES-128/256-GCM enabled"
+          - field:
+              name: crypto_ascon
+              range: 10
+              description: "1=Hardware Ascon-AEAD128 / Ascon-Hash256 enabled"
+          - field:
+              name: tier_class
+              range: 15-12
+              description: "Target profile class (1=Class B Compact, 2=Class A Full)"
+          - field:
+              name: tmr_en
+              range: 16
+              description: "1=RTL Triple Modular Redundancy enabled on critical supervisor CSRs (G_ENABLE_FT and G_ENABLE_TMR_CSRS)"
+          - field:
+              name: sem_en
+              range: 17
+              description: "1=AMD SEM CRAM scrubber telemetry hook enabled (G_ENABLE_FT and G_ENABLE_SEM_HOOK)"
+          - field:
+              name: cptp_en
+              range: 18
+              description: "1=SpaceWire CPTP (PID 0x02) PUS-C mailbox enabled @ 0xF006_0000 (G_ENABLE_SPW_CPTP)"
+          - field:
+              name: vendor_id
+              range: 31-24
+              description: "BlueConnect.ai hardware identifier (0xBC)"
+    - reg:
+        name: imem_ce_cnt
+        width: 32
+        access: ro
+        description: IMEM Hsiao SECDED single-bit corrected error counter
+    - reg:
+        name: imem_ue_cnt
+        width: 32
+        access: ro
+        description: IMEM Hsiao SECDED double-bit uncorrectable error counter
+    - reg:
+        name: dmem_ce_cnt
+        width: 32
+        access: ro
+        description: DMEM Hsiao SECDED single-bit corrected error counter
+    - reg:
+        name: dmem_ue_cnt
+        width: 32
+        access: ro
+        description: DMEM Hsiao SECDED double-bit uncorrectable error counter
+    - reg:
+        name: bus_parity_err_cnt
+        width: 32
+        access: ro
+        description: Internal AXI4-Lite odd byte-parity error counter
+    - reg:
+        name: bus_timeout_cnt
+        width: 32
+        access: ro
+        description: Internal AXI4-Lite hardware bus-timeout trap counter
+    - reg:
+        name: bus_fail_addr
+        width: 32
+        access: ro
+        description: Frozen failing AXI4-Lite byte address captured on bus parity/timeout fault (AHBSTAT)
+    - reg:
+        name: bus_fail_info
+        width: 32
+        access: ro
+        description: Frozen failing AXI4-Lite error metadata ([0]=valid, [1]=is_write, [2]=is_parity, [3]=is_timeout)
+    - reg:
+        name: dma_err_cnt
+        width: 32
+        access: ro
+        description: Hardened Scatter-Gather DMA error counter (CRC-16, address firewall, timeout)
+    - reg:
+        name: crypto_fault_cnt
+        width: 32
+        access: ro
+        description: Crypto engine redundant-round / state-parity fault counter
+    - reg:
+        name: recovery_cnt
+        width: 32
+        access: ro
+        description: TMR-protected cold-reset-only count of DCLS warm-reset rollbacks and WDT resets
+    - reg:
+        name: wdt_ctrl
+        width: 32
+        access: rw
+        description: Independent-clock windowed watchdog control register
+        children:
+          - field:
+              name: en
+              range: 0
+              preset: 0
+              description: Enable independent-clock windowed watchdog
+          - field:
+              name: warm_rst_en
+              range: 1
+              preset: 0
+              description: Assert CPU warm-reset on early-kick or late-timeout fault
+          - field:
+              name: win_min
+              range: 15-4
+              preset: 0
+              description: Minimum watchdog ticks before a kick is permitted (rejects too-early kicks)
+          - field:
+              name: win_max
+              range: 27-16
+              preset: 4095
+              description: Maximum watchdog ticks before late-timeout expiration
+          - field:
+              name: kick
+              range: 31
+              x-hdl:
+                type: autoclear
+              description: Single-cycle kick strobe synchronized safely into clk_wdt_i domain
+    - reg:
+        name: wdt_status
+        width: 32
+        access: ro
+        description: Independent-clock windowed watchdog live status & fault flags
+        children:
+          - field:
+              name: active
+              range: 0
+          - field:
+              name: early_kick_fault
+              range: 1
+          - field:
+              name: late_timeout_fault
+              range: 2
+          - field:
+              name: warm_rst_latched
+              range: 3
+          - field:
+              name: cnt_snap
+              range: 15-4
+              description: Gray-code synchronized snapshot of independent watchdog counter
+    - reg:
+        name: can_fifo_par_err_cnt
+        width: 32
+        access: ro
+        description: CAN 2.0B/FD TX/RX FIFO odd byte-parity error counter
+    - reg:
+        name: fdir_ctrl
+        width: 32
+        access: rw
+        description: Hardware FDIR sliding-window escalation ladder control
+        children:
+          - field:
+              name: en
+              range: 0
+              preset: 1
+              description: Enable sliding-window fault-rate escalator
+          - field:
+              name: clr_safe_mode
+              range: 1
+              x-hdl:
+                type: autoclear
+              description: Single-cycle clear of latched safe_mode_o and escalation cause
+          - field:
+              name: threshold_n
+              range: 7-4
+              preset: 4
+              description: Fault count threshold N within sliding window W to trigger safe_mode_o
+          - field:
+              name: window_div16
+              range: 23-8
+              preset: 4096
+              description: Sliding-window bucket duration in units of 16 clock cycles (total window = 4 buckets)
+    - reg:
+        name: fdir_status
+        width: 32
+        access: ro
+        description: Hardware FDIR escalator live status, safe-mode latch & escalation cause
+        children:
+          - field:
+              name: safe_mode
+              range: 0
+              description: Latched hardware safe_mode_o state (TMR-protected when G_ENABLE_TMR_CSRS=true)
+          - field:
+              name: cause_dcls
+              range: 4
+              description: DCLS rollback contributed to safe-mode escalation
+          - field:
+              name: cause_wdt
+              range: 5
+              description: Windowed WDT reset contributed to safe-mode escalation
+          - field:
+              name: cause_ecc_ue
+              range: 6
+              description: Uncorrectable ECC error contributed to safe-mode escalation
+          - field:
+              name: cause_bus_par
+              range: 7
+              description: AXI4-Lite bus parity error contributed to safe-mode escalation
+          - field:
+              name: win_fault_cnt
+              range: 15-8
+              description: Current sliding-window aggregate fault count
+          - field:
+              name: escalation_cnt
+              range: 31-16
+              description: Cumulative hardware safe-mode escalation count since cold reset
+    - reg:
+        name: clk_mon_status
+        width: 32
+        access: ro
+        description: Dual-clock (clk_i vs clk_wdt_i) loss and frequency-drift monitor status
+        children:
+          - field:
+              name: clk_fail_alert
+              range: 0
+              description: Latched clock stall or severe frequency drift alert
+          - field:
+              name: sys_clk_stall
+              range: 1
+              description: Detected clk_i stall relative to clk_wdt_i
+          - field:
+              name: wdt_clk_stall
+              range: 2
+              description: Detected clk_wdt_i stall relative to clk_i
+          - field:
+              name: freq_drift_fault
+              range: 3
+              description: Detected clk_i/clk_wdt_i frequency ratio outside tolerance band
+          - field:
+              name: ratio_meas
+              range: 15-4
+              description: Measured clk_i ticks per WDT heartbeat interval
+          - field:
+              name: ratio_exp
+              range: 27-16
+              description: Expected clk_i ticks per WDT heartbeat interval
+    - reg:
+        name: cuc_ctrl
+        width: 32
+        access: rw
+        description: Hardware 64-bit CCSDS CUC (PFC 40) time counter control
+        children:
+          - field:
+              name: en
+              range: 0
+              preset: 1
+              description: Enable free-running 64-bit CCSDS CUC time counter
+          - field:
+              name: load_strobe
+              range: 1
+              x-hdl:
+                type: autoclear
+              description: Load cuc_sec/cuc_subsec atomically from cuc_load_sec/cuc_load_subsec
+          - field:
+              name: sync_on_pps
+              range: 2
+              preset: 1
+              description: Latch and discipline CUC sub-second phase on pps_i rising edge
+          - field:
+              name: sync_on_spw_tc
+              range: 3
+              preset: 1
+              description: Latch and discipline CUC sub-second phase on spw_tc_tick_i rising edge
+    - reg:
+        name: cuc_sec
+        width: 32
+        access: ro
+        x-hdl:
+          read-strobe: true
+        description: Hardware 32-bit CCSDS CUC coarse seconds (reading latches coherent cuc_subsec snapshot)
+    - reg:
+        name: cuc_subsec
+        width: 32
+        access: ro
+        description: Hardware 32-bit CCSDS CUC fractional sub-seconds (coherently latched on cuc_sec read)
+    - reg:
+        name: cuc_load_sec
+        width: 32
+        access: rw
+        preset: 0
+        description: Staged 32-bit CUC coarse seconds loaded on cuc_ctrl.load_strobe
+    - reg:
+        name: cuc_load_subsec
+        width: 32
+        access: rw
+        preset: 0
+        description: Staged 32-bit CUC fractional sub-seconds loaded on cuc_ctrl.load_strobe
+    - reg:
+        name: cuc_pps_snap_sec
+        width: 32
+        access: ro
+        description: CUC coarse seconds captured on most recent pps_i or spw_tc_tick_i pulse
+    - reg:
+        name: cuc_pps_snap_subsec
+        width: 32
+        access: ro
+        description: CUC fractional sub-seconds captured on most recent pps_i or spw_tc_tick_i pulse
+    - reg:
+        name: sem_status
+        width: 32
+        access: ro
+        description: AMD SEM IP CRAM scrubber telemetry (active when G_ENABLE_SEM_HOOK=true)
+        children:
+          - field:
+              name: sem_hook_en
+              range: 0
+              description: "1=SEM hook enabled at synthesis"
+          - field:
+              name: sem_uncorr_latched
+              range: 1
+              description: Sticky uncorrectable CRAM error flag from SEM IP
+          - field:
+              name: sem_raw_status
+              range: 15-8
+              description: Live 8-bit status vector from sem_scrub_bridge
+          - field:
+              name: sem_uncorr_cnt
+              range: 31-16
+              description: Count of rising edges on sem_uncorr_i since cold reset or clear_counters
